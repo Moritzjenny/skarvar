@@ -88,10 +88,10 @@ Die letzte Farbe jeder Reihe ist das warme oder helle Licht und nimmt nur wenige
 - Moos liegt als eigene, dicke Schicht auf Fels und Stämmen. Farn und rote Beeren stehen in Gruppen am Wegrand.
 - Was trägt, sieht man: Kerben, Knoten und Auflagepunkte bleiben sichtbar, Seile sind dick und deutlich gedreht.
 - Figuren und Werkzeuge erkennt man schon am Umriss.
-- **Die Leute sind aus Fleisch und Blut, aber stilisiert.** Moritz macht sie mit Meshy nach eigenen Bildern (23.12.2026), Männer und Frisuren getrennt. Breite, ruhige Flächen, gemalte Haut, ein klarer Umriss. Haare und Bärte sind wenige kräftige Strähnen. Kittel mit hochgekrempelten Ärmeln, Gürtel, weite Hose und Stiefel.
+- **Die Leute sind aus Fleisch und Blut, aber stilisiert.** Moritz macht sie mit Meshy nach eigenen Bildern (23.12.2026), Männer und Frisuren getrennt. Breite, ruhige Flächen, gemalte Haut, ein klarer Umriss. Haare und Bärte sind wenige kräftige Strähnen, mit Kanten, an denen das Licht bricht. Kittel mit hochgekrempelten Ärmeln, Gürtel, weite Hose und Stiefel.
 - **Haut, Haar und Stoff verhalten sich im Licht wie echt, nur ruhiger:** Haut leuchtet am Rand der Schatten warm, bleibt aber matt, sonst wirkt sie eingeölt. Haar glänzt ein wenig, Augen sind feucht, Stoff bleibt matt.
 - **Aus den eigenen Augen sieht man nur die Hände, ohne Arme. Sie schweben.** Von aussen hat die Figur natürlich Arme.
-- Nicht alle sollen gleich aussehen, und niemand hässlich: Jede Person hat ihr eigenes Gesicht und ihre eigene Kleidung, aber alle sind gleich gross. Frisur und Farben wählt man selbst. Lange Haare schwingen nach.
+- Nicht alle sollen gleich aussehen, und niemand hässlich: Jede Person hat ihr eigenes Gesicht und ihre eigene Kleidung, aber alle sind gleich gross. Frisur, Bart und Farben wählt man selbst. Lange Haare schwingen nach.
 - Wer zieht oder trägt, lehnt sich hinein: Gewicht soll man sehen.
 
 ## Wiederkehrende Zeichen

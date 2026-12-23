@@ -25,6 +25,7 @@ python3.11 -m venv .werkstatt/venv
 OFFEN=x.npy .werkstatt/venv/bin/python -I kunst/meshy.py x.glb <name>    danach die Person: Netz, Knochen und Farben,
 OFFEN=x.npy .werkstatt/venv/bin/python -I kunst/haar.py x.glb <name>     oder die Frisur: auf den Schädel passen, Farben
 .werkstatt/venv/bin/python -I kunst/hand.py x.glb                        die eigenen Hände aus einer Person
+.werkstatt/venv/bin/python -I kunst/bart.py [person …]                   Bärte und Stoppeln, für jedes Gesicht eigens
 node kunst/startbild.mjs                                                 Bild hinter der Startseite und Vorschau für verschickte Links
 node kunst/leute.mjs <Ordner> [Namen]                                    Leute und Hände in allen Haltungen ansehen
 node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschauen, ohne zu spielen
@@ -38,10 +39,13 @@ node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschau
 - **Alle sind gleich gross.** Danach richtet sich die Höhe der Hüftgelenke. Sitzen sie bei einer Figur falsch, nimmt sie mit `VORBILD=<andere.glb>` Hüfte und Beine von einer anderen mit demselben Körper (bei 2 bis 4 ist das `mann1`).
 - **Die Frisuren** sind eigene Modelle, innen hohl wie eine Perücke. `kunst/haar.py` legt den Hohlraum auf den Schädel und speichert sie in dessen Mass. Jede kahle Person bringt ihren Schädel mit, darum passt jede Frisur auf jeden
   Kopf. Der Zopf liegt schon in der Datei auf dem Rücken und hat drei Glieder, die im Spiel nachschwingen (`Zopf` in `src/bild/figur.js`).
+- **Die Bärte** rechnet `kunst/bart.py`, für jedes Gesicht eigene: Strähnen, deren Verlauf in `ARTEN` steht, darunter ein Polster, damit nirgends Haut durchscheint. Orte am Gesicht zählen von Rand zu Kante des Kiefers, darum passt ein Verlauf
+  auf alle. Stoppeln haben kein Netz: Dort wird in einer Kopie der Maske aus Haut zum Teil Haar (`mitStoppeln` in `src/bild/figur.js`). Die Spitze eines langen Barts hängt halb an der Brust, darum legt er sich beim Nicken an.
 - **Umfärben:** Beide Skripte suchen auf dem Bild heraus, was Haut, Haar, Kleidung und Akzent ist (Borte, Hemd oder Schulterstück). Im Bild steht danach nur, wie hell eine Stelle gegenüber ihrer Farbe ist, die Farbe selbst vergibt
-  erst das Spiel (`AUSWAHL`).
-- **Etwas Neues dazu:** die zwei Befehle oben, dann der Name in `PERSONEN` oder `FRISUREN` (`src/bild/figur.js`), hinten angehängt. Die GLB-Dateien liegen nur auf dem Rechner von Moritz (`.werkstatt/meshy/`).
-- **Geladen wird nur, was man sieht:** am Anfang die eigene Figur mit ihrer Frisur, der Rest erst, wenn man eine Figur gestaltet oder jemand dazukommt.
+  erst das Spiel (`AUSWAHL`). Die Brauen sucht `kunst/meshy.py` am abgerollten Gesicht, denn auf der Karte sind sie oft zerschnitten. Ob bei einem neuen Gesicht alles stimmt, zeigt `node kunst/leute.mjs <Ordner> kahl mund`: ohne Haar, mit
+  schwarzen Brauen.
+- **Etwas Neues dazu:** die zwei Befehle oben, dann der Name in `PERSONEN` oder `FRISUREN` (`src/bild/figur.js`), hinten angehängt. Ein neues Gesicht braucht dazu seine Masse in `GESICHT` (`kunst/bart.py`), dann wachsen ihm alle Bärte. Die GLB-Dateien liegen nur auf dem Rechner von Moritz (`.werkstatt/meshy/`).
+- **Geladen wird nur, was man sieht:** am Anfang die eigene Figur mit Frisur und Bart, die anderen Gesichter und Frisuren, wenn man eine Figur gestaltet, und jeder Bart erst, wenn ihn jemand trägt.
 - **Die eigenen Hände** kommen von `mann4`. `kunst/hand.py` nimmt von ihm die Form und zieht die Haut darüber neu: Aus der Nähe sieht man sonst Häute zwischen den Fingern und Streifen auf dem Handrücken. Hinter dem Handgelenk ist sie
   rund geschlossen. Gespeichert ist die rechte Hand, die linke ist ihr Spiegelbild.
 - **Ändern sich die Knochen** (`kunst/skelett.json`), Personen und Hand neu rechnen. Ein Test prüft, ob alles zusammenpasst.
@@ -119,7 +123,7 @@ Bisher fehlt auch nichts: Die eigene Werkstatt passt besser zum Stil. Braucht es
 ## Quellen
 
 - **Leute und Frisuren** (`web/kunst/person-*`, `haar-*`) sind mit [Meshy](https://www.meshy.ai) erzeugt, nach Bildern von Moritz, und fürs Spiel angepasst (neue Knochen, Bild neu aufgeteilt). Im freien Tarif stehen sie unter
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), im bezahlten gehören sie Moritz. Meshy steht darum in jeder dieser Dateien und beim Anpassen der Figur als Quelle.
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), im bezahlten gehören sie Moritz. Meshy steht darum in jeder dieser Dateien und beim Anpassen der Figur als Quelle. Die Bärte (`bart-*`) sind selbst gerechnet.
 - Schriften: Open Font License. Three.js, Jolt und ws: MIT.
 
 ## Wo es läuft

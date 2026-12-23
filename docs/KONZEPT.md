@@ -86,7 +86,7 @@ grössere Gruppe etwas mehr: mehr Holz, ein grösseres Dach.
 ## Vorschlag: die eigene Figur
 
 - **Der Einstieg gehört zur Geschichte:** Man hat keine Erinnerung, beugt sich vor dem Zelt über eine Pfütze und sieht zum ersten Mal sein Gesicht. Dort wählt man aus, wer man ist.
-- **Zur Wahl stehen wenige, gute Teile** (gebaut): vier Gesichter mit je eigener Kleidung, fünf Frisuren oder Glatze, Farbe von Haut, Haar und Kleidung, eine Akzentfarbe, Name.
+- **Zur Wahl stehen wenige, gute Teile** (gebaut): vier Gesichter mit je eigener Kleidung, fünf Frisuren oder Glatze, Stoppeln, Schnauz oder drei Bärte, Farbe von Haut, Haar und Kleidung, eine Akzentfarbe, Name.
 - **Alle beginnen gleich:** gleich gross, mit Kittel, Hose und Stiefeln. Die Gesichter sind nur Spielarten für die eigene Figur, keine Klassen oder Berufe. Man erkennt sich an Haar, Akzentfarbe und Umriss.
 - **Alles Weitere verdient man sich** und trägt es sichtbar. Jedes Stück passt jeder Figur und kann etwas (Vorlage: `bilder/figuren-ausruestung.jpg`):
 

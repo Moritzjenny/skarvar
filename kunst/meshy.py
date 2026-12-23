@@ -368,6 +368,88 @@ def augen(G, nr, bary, lab, k, ort, kosten):
     return k
 
 
+def brauen_genau(G, nr, bary, lab, k):
+    """Die Brauen genau: Auf der Karte sind sie oft zerschnitten, und rote oder goldene sind stellenweise fast so hell wie Haut. Darum wird das Gesicht abgerollt, wie man es von vorn sieht. Braue ist dort jeder dunkle Fleck,
+    der dick genug ist. Dünne Linien daneben hat Meshy dazugemalt, die werden Haut"""
+    if len(G.augen) != 2:
+        return k
+    M = (G.augen['L'][0] + G.augen['R'][0]) / 2
+    w = np.flatnonzero((nr >= 0) & (k != KLASSEN.index('auge')))
+    t, b = G.T[nr.flat[w]], bary.reshape(-1, 3)[w][..., None]
+    P, N = (G.P[t] * b).sum(1), (G.N[t] * b).sum(1)
+    r = P - V(M[0], 0, M[2] - 0.09)
+    ab = np.stack([np.arctan2(r[:, 0], r[:, 2]) * 0.1, P[:, 1] - M[1]], 1)      # so weit (m) neben der Nase, und über den Augen
+    da = (np.abs(ab[:, 0]) < 0.105) & (ab[:, 1] > 0.013) & (ab[:, 1] < 0.062) & (N[:, 0] * r[:, 0] + N[:, 2] * r[:, 2] > 0) & (r[:, 2] > 0)
+    w, ab = w[da], ab[da]
+    fein = 0.0003
+    y, x = np.mgrid[0.013:0.062:fein, -0.105:0.105:fein]
+    weit, i = cKDTree(ab).query(np.stack([x.ravel(), y.ravel()], 1))
+    L, haar = [a.flat[w][i].reshape(x.shape) for a in (lab[..., 0], k == KLASSEN.index('haar'))]
+    haut, dunkel = np.median(L[~haar]), np.median(L[haar])
+    fleck = (L < (haut + dunkel) / 2) & (weit.reshape(x.shape) < 0.002)
+    scheibe = lambda mm: np.hypot(*np.mgrid[-int(mm / 0.3):int(mm / 0.3) + 1, -int(mm / 0.3):int(mm / 0.3) + 1]) <= mm / 0.3
+    dick = binary_opening(fleck, scheibe(3.0))
+    Z, n = label(dick)
+    gross = np.bincount(Z.ravel(), minlength=n + 1) * (np.arange(n + 1) > 0)
+    braue = binary_dilation(np.isin(Z, np.flatnonzero(gross > 0.15 * gross.max())), scheibe(1.0)) & binary_dilation(fleck, scheibe(0.4))
+    # Nach aussen läuft eine Braue dünn aus. Das gehört noch dazu
+    Z, n = label(fleck & ~braue)
+    for s in (-1, 1):
+        ende = np.abs(x[braue & (x * s > 0)]).max(initial=0) - 0.002
+        for i in np.unique(Z[(x * s > ende) & (Z > 0)]):
+            if np.abs(x[Z == i]).mean() > ende:
+                braue |= Z == i
+    nah, blass = binary_dilation(braue, scheibe(14)), L < haut - 0.5 * (haut - dunkel)
+    if (blass & nah & ~braue).sum() > 0.04 * braue.sum():      # Über der Braue steht noch eine Linie. Aussen fliessen beide zusammen, darum läuft die Braue dort gleichmässig dünner aus
+        blass = L < haut - 0.12 * (haut - dunkel)
+        for s in (-1, 1):
+            spalten = np.flatnonzero((braue & (x * s > 0)).any(0))
+            spalten = spalten[np.argsort(np.abs(x[0, spalten]))]
+            unten, hoch = [np.array([f(np.flatnonzero(braue[:, c])) for c in spalten]) for f in (np.min, np.ptp)]
+            unten = gaussian_filter1d(unten.astype(float), 6, mode='nearest')
+            halb = len(spalten) // 2
+            darf = np.median(hoch[len(spalten) // 8:halb]) * np.interp(np.arange(len(spalten)), [0, halb, len(spalten) - 1], [1.1, 1.0, 0.45])
+            for c, u, d in zip(spalten, unten, darf):
+                braue[int(u + d) + 1:, c] = False
+    linie = binary_dilation(blass & nah & ~braue, scheibe(1.5)) & ~braue & nah
+    j = tuple(np.clip(np.round((ab[:, c] - u) / fein).astype(int), 0, x.shape[1 - c] - 1) for c, u in ((1, 0.013), (0, -0.105)))
+    b, l, vorher = braue[j], linie[j] | (~braue[j] & (k.flat[w] == KLASSEN.index('haar'))), (k.flat[w] == KLASSEN.index('haar')).sum()
+    k.flat[w[b]] = KLASSEN.index('haar')
+    k.flat[w[l]] = KLASSEN.index('haut')
+    G.falsch.flat[w[b]] = False
+    G.falsch.flat[w[l]] = True
+    G.gesicht.flat[w[b]] = True
+    print('  Brauen', vorher, '->', b.sum(), 'Bildpunkte,', l.sum(), 'übermalt')
+    return k
+
+
+def splitter(G, nr, bary, k, ort, offen):
+    """Ein paar winzige Dreiecke im Gesicht stecken in einer Falte und liegen auf der Karte ganz allein. Ihr Schatten ist zu dunkel, ihr Relief Unsinn, und sie schauen nach innen. Das gibt schwarze Striche. Sie nehmen darum alles von der Haut daneben"""
+    da = (nr >= 0) & (ort == 'kopf')[np.maximum(nr, 0)] & (k == KLASSEN.index('haut'))
+    I, _n = label(nr >= 0)
+    klein_ = da & (np.bincount(I.ravel())[I] < 800)
+    if not klein_.any():
+        return offen
+    a, b = np.flatnonzero(klein_), np.flatnonzero(da & ~klein_)[::3]
+    A, B = [(G.P[G.T[nr.flat[w]]] * bary.reshape(-1, 3)[w][..., None]).sum(1) for w in (a, b)]
+    weit, i = cKDTree(B).query(A)
+    a, i = a[weit < 0.012], i[weit < 0.012]
+    h = nr.shape[0] // offen.shape[0]
+    (y, x), (v, u) = np.unravel_index(a, nr.shape), np.unravel_index(b[i], nr.shape)
+    offen = offen.copy()
+    offen[y // h, x // h] = np.maximum(offen[y // h, x // h], offen[v // h, u // h])
+    G.normal[y, x] = [0.5, 0.5, 1.0]
+    # Auch ihre Ecken schauen oft nach innen. Am selben Ort liegen die Ecken der Haut daneben, die wissen es besser
+    T = np.unique(nr.flat[a])
+    E = np.unique(G.T[T])
+    N, gut = np.zeros((G.ort.max() + 1, 3)), np.setdiff1d(np.unique(G.T[np.unique(nr[da & ~klein_])]), E)
+    np.add.at(N, G.ort[gut], G.N[gut])
+    E = E[np.linalg.norm(N[G.ort[E]], axis=1) > 0.1]
+    G.N[E] = einheit(N[G.ort[E]])
+    print('  Splitter im Gesicht:', len(T), 'Dreiecke,', len(E), 'Ecken gerichtet')
+    return offen
+
+
 def ordne(G, nr, bary, F):
     """Je Bildpunkt die Klasse. Haut ist, was die Hände zeigen; Haar, was sonst am Kopf ist; und so weiter"""
     knochen = np.array([gegend(n) or 'x' for n in G.namen])
@@ -436,19 +518,22 @@ def ordne(G, nr, bary, F):
     voll = np.maximum(gaussian_filter(da.astype(np.float32), 1.5), 1e-3)
     kosten = np.stack([np.full(nr.shape, 9.0, np.float32) if proto.get(n) is None else gaussian_filter(np.where(da, kosten[..., j], 0), 1.5) / voll for j, n in enumerate(KLASSEN)], -1)
     k = np.where(da, kosten.argmin(-1), -1)
-    k = augen(G, nr, bary, lab, k, ort, kosten)
+    k = brauen_genau(G, nr, bary, lab, augen(G, nr, bary, lab, k, ort, kosten))
     # Hände: Zwischen den Fingern klebt der Hintergrund des Bilds, grau bis blau. Haut ist nie so blass
     hand = da & np.isin(ort, ['hand', 'arm'])[np.maximum(nr, 0)] & (k == KLASSEN.index('haut'))
     G.luecke = hand & (lab[..., 2] < 0.35 * proto['haut'][2]) & (lab[..., 0] > 0.2)
     G.luecke = binary_dilation(G.luecke, iterations=6) & hand
     # Kleine Flecken und dünne Striche gehören zu dem, was sie umgibt
     vorher = k.copy()
-    rand = np.zeros(k.shape, bool)
+    rand, grenzt = np.zeros(k.shape, bool), np.zeros(k.shape, bool)
     for q in ((slice(1, None), slice(None)), (slice(None), slice(1, None))):
         z = tuple(slice(None, -1) if s.start else s for s in q)
         d = k[q] != k[z]
         rand[q] |= d
         rand[z] |= d
+        d = d & (k[q] >= 0) & (k[z] >= 0)
+        grenzt[q] |= d
+        grenzt[z] |= d
     tief = distance_transform_edt(~rand) + 1
     weg = np.zeros(k.shape, bool)
     for j in range(len(KLASSEN) - 1):
@@ -456,7 +541,7 @@ def ordne(G, nr, bary, F):
         dick = np.zeros(n + 1)
         np.maximum.at(dick, L.ravel(), tief.ravel())
         gross = np.bincount(L.ravel(), minlength=n + 1)
-        klein = (gross < 260) | ((dick < 6) & (gross < 6000))
+        klein = ((gross < 260) | ((dick < 6) & (gross < 6000))) & (np.bincount(L.ravel(), grenzt.ravel(), n + 1) > 0)      # Was auf der Karte allein liegt, hat keine Umgebung
         klein[0] = False
         # Die Brauen sind auch dünn, sollen sich aber mit dem Haar färben
         weg |= klein[L] & ~((j == KLASSEN.index('haar')) & G.gesicht)
@@ -1092,6 +1177,7 @@ if __name__ == '__main__':
     k, ort, proto = ordne(G, nr, bary, G.farbe)
     os.makedirs(ZIEL, exist_ok=True)
     offen = klein(um(np.load(os.environ['OFFEN']).astype(float)), SEITE)[..., 0] if os.environ.get('OFFEN') else np.ones((SEITE, SEITE))
+    offen = splitter(G, nr, bary, k, ort, offen)
     da = klein((nr >= 0).astype(float), SEITE)[..., 0] > 0.5
     offen = offen[tuple(distance_transform_edt(~da, return_distances=False, return_indices=True))]
     offen = 0.12 + 0.88 * gaussian_filter(offen, 0.8) ** 0.85

@@ -18,31 +18,34 @@ export const TREFFER = 0.30;
 export const PERSONEN = { mann1: '1', mann2: '2', mann3: '3', mann4: '4' };
 /** Die Frisuren: je zwei Dateien haar-<name> (kunst/haar.py). Jede passt auf jeden Kopf */
 export const FRISUREN = { kurz: 'Kurz', zerzaust: 'Zerzaust', locken: 'Locken', wild: 'Wild', zopf: 'Zopf', glatze: 'Glatze' };
+/** Die Bärte (kunst/bart.py). Jeder ist auf jedes Gesicht eigens angepasst: bart-<name>-<person>. «glatt» und «stoppeln» haben kein Netz */
+export const BAERTE = { glatt: 'Keiner', stoppeln: 'Stoppeln', schnauz: 'Schnauz', kinn: 'Kinnbart', kurz: 'Kurz', lang: 'Lang' };
 /** Auswahl fürs Aussehen, je eine Nummer in «aussehen» (ZUEGE in src/gemeinsam/figur.js). Ohne Angabe gilt der Vorschlag zur eigenen Farbe. Neues kommt hinten an */
 export const AUSWAHL = {
-  gesicht: Object.values(PERSONEN), frisur: Object.values(FRISUREN),
+  gesicht: Object.values(PERSONEN), frisur: Object.values(FRISUREN), bart: Object.values(BAERTE),
   haut: ['#dcae8a', '#d49a7c', '#bf8560', '#aa7350', '#946245', '#734730', '#523425'],
   haar: ['#d8c8a4', '#b98a45', '#96602f', '#9c4a20', '#6b2a1a', '#5f3a22', '#412d22', '#221e1c', '#8d877a'],
   kleid: ['#5a1f17', '#333b2e', '#3a4c5c', '#86703e', '#574560', '#2f3840', '#7a3d2a'],
 };
 /** Vier Vorschläge, einer je Farbe in FARBEN */
-const VORSCHLAG = [{ gesicht: 0, haut: 2, haar: 5, frisur: 1, kleid: 2 }, { gesicht: 1, haut: 1, haar: 3, frisur: 0, kleid: 0 }, { gesicht: 2, haut: 0, haar: 1, frisur: 4, kleid: 1 }, { gesicht: 3, haut: 4, haar: 7, frisur: 2, kleid: 3 }];
+const VORSCHLAG = [{ gesicht: 0, haut: 2, haar: 5, frisur: 1, bart: 1, kleid: 2 }, { gesicht: 1, haut: 1, haar: 3, frisur: 0, bart: 4, kleid: 0 }, { gesicht: 2, haut: 0, haar: 1, frisur: 4, bart: 0, kleid: 1 }, { gesicht: 3, haut: 4, haar: 7, frisur: 2, bart: 3, kleid: 3 }];
 /** Gültige Nummern, egal was hereinkommt */
 export function zuege(farbe = 0, aussehen = null) { const v = VORSCHLAG[farbe % 4] || VORSCHLAG[0], a = {}; for (const k in AUSWAHL) { const n = aussehen ? aussehen[k] ?? v[k] : v[k]; a[k] = Number.isInteger(n) && n >= 0 ? n % AUSWAHL[k].length : 0; } return a; }
 const ton = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 /** Die Farben von Haut, Haar, Tuch (Borte, Hemd oder Schultern, je nach Person) und Kittel. Eine mittlere Stelle steht mit ½ im Bild (male() in kunst/meshy.py) */
 function toene(farbe, aussehen) { const a = zuege(farbe, aussehen); return [AUSWAHL.haut[a.haut], AUSWAHL.haar[a.haar], FARBEN[farbe % 4] || FARBEN[0], AUSWAHL.kleid[a.kleid]].map((h) => V(...ton(h).map((x) => (2 * x) ** 2.2))); }
 
-/** Welche Dateien braucht eine Figur, die so aussieht? */
-const stuecke = (farbe, aussehen) => { const z = zuege(farbe, aussehen), f = Object.keys(FRISUREN)[z.frisur]; return [`person-${Object.keys(PERSONEN)[z.gesicht]}`, ...(f === 'glatze' ? [] : [`haar-${f}`])]; };
+/** Welche Stücke braucht eine Figur, die so aussieht? Ohne Haar oder Bart steht dort null */
+function stuecke(farbe, aussehen) { const z = zuege(farbe, aussehen), n = (L, k) => Object.keys(L)[z[k]], person = n(PERSONEN, 'gesicht'), haar = n(FRISUREN, 'frisur'), bart = n(BAERTE, 'bart'); return [`person-${person}`, haar === 'glatze' ? null : `haar-${haar}`, bart === 'glatt' ? null : `bart-${bart}-${person}`]; }
+const LADER = { person: (d, m) => ladePerson(d, m), haar: (d, m) => ladeHaar(d, m), bart: (d, m) => ladeBart(d, m) };
 /** Die eigenen Hände. Personen und Frisuren kommen erst, wenn jemand sie trägt. wer: { farbe, aussehen }, diese sind gleich dabei. melde(Bytes): bei jedem Stück, das ankommt */
 export async function ladeLeute(pfad = 'kunst/', melde = () => {}, wer = []) {
-  const da = {}, kommt = {}, hol = (n, m = () => {}) => kommt[n] ||= (n.startsWith('haar') ? ladeHaar : ladePerson)(`${pfad}${n}`, m).then((x) => da[n] = x, (e) => { setTimeout(() => delete kommt[n], 3000); throw e; });      // geht es schief, versucht es das Spiel nach drei Sekunden wieder
-  const [hand] = await Promise.all([ladePerson(`${pfad}hand`, melde), ...wer.flatMap((f) => stuecke(f.farbe, f.aussehen)).map((n) => hol(n, melde))]);
+  const da = {}, kommt = {}, hol = (n, m = () => {}) => kommt[n] ||= LADER[n.split('-')[0]](`${pfad}${n}`, m).then((x) => da[n] = x, (e) => { setTimeout(() => delete kommt[n], 3000); throw e; });      // geht es schief, versucht es das Spiel nach drei Sekunden wieder
+  const [hand] = await Promise.all([ladePerson(`${pfad}hand`, melde), ...wer.flatMap((f) => stuecke(f.farbe, f.aussehen)).filter(Boolean).map((n) => hol(n, melde))]);
   return { da, hand: { ...hand, netz: beideHaende(hand) },
     /** Ist alles da, was diese Figur braucht? Sonst kommt es jetzt */
-    bereit(farbe, aussehen) { const fehlt = stuecke(farbe, aussehen).filter((n) => !da[n]); for (const n of fehlt) hol(n).catch(() => {}); return !fehlt.length; },
-    /** Alles, was es zur Auswahl gibt, eines nach dem anderen */
+    bereit(farbe, aussehen) { const fehlt = stuecke(farbe, aussehen).filter((n) => n && !da[n]); for (const n of fehlt) hol(n).catch(() => {}); return !fehlt.length; },
+    /** Alle Personen und Frisuren, eine nach der anderen. Ein Bart kommt erst, wenn ihn jemand wählt */
     async alle() { for (const n of [...Object.keys(PERSONEN).map((p) => `person-${p}`), ...Object.keys(FRISUREN).filter((f) => f !== 'glatze').map((f) => `haar-${f}`)]) await hol(n); },
   };
 }
@@ -65,18 +68,35 @@ function beideHaende({ netz: g, ruhe }) {
   I.set(d); for (let i = 0; i < d.length; i += 3) { I[d.length + i] = e + d[i]; I[d.length + i + 1] = e + d[i + 2]; I[d.length + i + 2] = e + d[i + 1]; } return netz(zwei('position'), zwei('normal'), zwei('uv'), true, zwei('ton'), zwei('art'), K, zwei('skinWeight'), I);
 }
 /** Eine Frisur (Aufbau der Dateien: kunst/haar.py). Ihre Ecken stehen im Raum des Schädels: Mitte im Ursprung, halbe Breite, Höhe und Tiefe je 1 */
-async function ladeHaar(datei, melde) {
-  const [puffer, b] = await Promise.all([hole(`${datei}.bin`, melde).then(entpacke), hole(`${datei}.webp`, melde).then((d) => createImageBitmap(new Blob([d]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))]), { kopf: K, ab } = lies(puffer, 0x534b4831), { e } = K, nimm = felder(puffer, ab, K);
+async function ladeHaar(datei, melde, bild = datei) {
+  const [puffer, b] = await Promise.all([hole(`${datei}.bin`, melde).then(entpacke), hole(`${bild}.webp`, melde).then((d) => createImageBitmap(new Blob([d]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))]), { kopf: K, ab } = lies(puffer, 0x534b4831), { e } = K, nimm = felder(puffer, ab, K);
   const P = orte(nimm(Uint16Array, e * 3, 3), K), n = nimm(Int8Array, e * 3, 3), N = new Int8Array(e * 4), uv = nimm(Uint16Array, e * 2, 2), glied = nimm(Uint8Array, e), dreiecke = nimm(Uint16Array, K.i), knochen = new Uint8Array(e * 4), gewicht = new Uint8Array(e * 4), oben = [];
   for (let i = 0; i < e; i++) { for (let k = 0; k < 3; k++) N[i * 4 + k] = n[i * 3 + k]; oben.push(V().fromArray(P, i * 3)); const s = glied[i] / 85, k = Math.min(2, Math.floor(s)), g = Math.round(255 * (s - k)); knochen[i * 4] = k; knochen[i * 4 + 1] = k + 1; gewicht[i * 4] = 255 - g; gewicht[i * 4 + 1] = g; }
   return { ...K, netz: netz(P, N, uv, true, new Uint8Array(e * 4).fill(128), new Uint8Array(e * 4), knochen, gewicht, dreiecke), bilder: await gemach(personbilder(b)), spitzen: spitzen(oben, V()) };
+}
+/** Ein Bart, gebaut wie eine Frisur, dazu wo im Bild seiner Person Stoppeln wachsen (stoppelbild() in kunst/bart.py) */
+async function ladeBart(datei, melde) {
+  const [, vor, art, person] = datei.match(/^(.*)bart-(\w+)-(\w+)$/), [netz_, b] = await Promise.all([art === 'stoppeln' ? {} : ladeHaar(datei, melde, `${vor}bart`), hole(`${vor}bart-${person}.webp`, melde).then((d) => createImageBitmap(new Blob([d]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))]);
+  const w = b.width, c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close(); return { bilder: {}, ...netz_, art, w, wo: x.getImageData(0, 0, w, w).data };
+}
+/** So viel Haar liegt auf der Haut: voller Bart, Schnauz, Kinn (Rot, Grün, Blau in bart-<person>.webp), und wie körnig es ist. Unter einem Bart ist die Haut dunkel, sonst sieht man zwischen den Strähnen hindurch */
+const STOPPELN = { stoppeln: [0.62, 0, 0, 0.75], schnauz: [0, 0.8, 0, 0.3], kinn: [0, 0.8, 0.8, 0.3], kurz: [0.85, 0, 0, 0.25], lang: [0.85, 0, 0, 0.25] };
+/** Was am Kinn Haut war, wird zum Teil Haar: eine Kopie der Maske der Person (personbilder), nur im Gesicht verändert */
+function mitStoppeln({ image: { data, width: W }, ...alt }, { wo, w, art }) {
+  const d = new Uint8Array(data), [r, g, b, korn] = STOPPELN[art], m = W / w; let saat = 7;
+  for (let j = 0; j < w - 1; j++) for (let i = 0; i < w - 1; i++) {
+    const s = (k) => (r * wo[k] + g * wo[k + 1] + b * wo[k + 2]) / 255, o = (j * w + i) * 4, A = s(o), B = s(o + 4), C = s(o + w * 4), D = s(o + w * 4 + 4); if (A + B + C + D < 0.01) continue;
+    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const p = ((j * m + y) * W + i * m + x) * 4, u = x / m, v = y / m; saat = Math.imul(saat ^ saat >>> 15, 2246822519) + 40503 | 0; const z = (saat >>> 8 & 255) / 255, a = misch(misch(A, B, u), misch(C, D, u), v) * (1 - korn * z), h = d[p] * a; d[p] -= h; d[p + 1] = Math.min(255, d[p + 1] + h); }
+  }
+  return maskenbild(d, W);
 }
 /** Zehn Felder untereinander (male() in kunst/meshy.py) werden drei Texturen: Farbe und Glätte, Relief mit Schatten und Lid, und was Haut, Haar, Tuch und Kittel ist */
 function* personbilder(b) {
   const w = b.width, n = w * w * 4, B = [0, 1, 2].map(() => new Uint8Array(n)), c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d', { willReadFrequently: true });
   for (const [feld, bild, kanal] of [[0, 0, -1], [5, 0, 3], [1, 1, 0], [2, 1, 1], [3, 1, 2], [4, 1, 3], [6, 2, 0], [7, 2, 1], [8, 2, 2], [9, 2, 3]]) { x.drawImage(b, 0, -feld * w); yield; const d = x.getImageData(0, 0, w, w).data, z = B[bild]; yield; if (kanal < 0) z.set(d); else for (let i = 0; i < n; i += 4) z[i + kanal] = d[i]; yield; }
-  b.close(); const [pFarbe, pRelief, pMaske] = B.map((d, i) => { const t = new THREE.DataTexture(d, w, w, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = i ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; return t; }); return { pFarbe, pRelief, pMaske };
+  b.close(); const [pFarbe, pRelief, pMaske] = B.map((d, i) => maskenbild(d, w, i ? THREE.NoColorSpace : THREE.SRGBColorSpace)); return { pFarbe, pRelief, pMaske };
 }
+function maskenbild(d, w, raum = THREE.NoColorSpace) { const t = new THREE.DataTexture(d, w, w, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = raum; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; return t; }
 
 // ------------------------------------------------------------------ Hand: Finger beugen und zugreifen
 const FINGER = ['zeige', 'mittel', 'ring', 'klein'], achsdreh = (a, w, q = Q()) => q.setFromAxisAngle(a, w * RAD);
@@ -476,13 +496,13 @@ class Zopf {
 
 export class Figur {
   constructor(kunst, leute, { farbe = 0, aussehen = null } = {}) {
-    const [P, F] = stuecke(farbe, aussehen).map((n) => leute.da[n]), alle = []; this.person = P; this.gruppe = new THREE.Group(); this.k = {};
+    const [P, F, Bart] = stuecke(farbe, aussehen).map((n) => leute.da[n]), alle = []; this.person = P; this.gruppe = new THREE.Group(); this.k = {};
     for (const n of P.skelette.figur) { const b = new THREE.Bone(), o = V(...n.o), e = n.e && this.k[n.e]; b.name = n.n; b.position.copy(o); if (e) { b.position.sub(e.o); e.b.add(b); } else this.gruppe.add(b); this.k[n.n] = { b, o }; alle.push(b); }
     // Die Arme mit allen Fingern hängen an den Schultern
     const arm = (seite) => { const A = new Arm(P.skelette.arm, seite), K = this.k[seite > 0 ? 'schulterR' : 'schulterL'], [x, y, z] = P.orte.gelenk; A.gelenk = V(-x * seite, y, z).sub(K.o); A.schluessel = K; A.k.oberarm.b.position.copy(A.gelenk); K.b.add(A.k.oberarm.b); A.rolle = 0; alle.push(...A.knochen); return A; };
     this.r = arm(1); this.l = arm(-1); this.skelett = new THREE.Skeleton(alle, P.ruhe); this.spitzen = P.spitzen; this.hoch = this.k.kopf.o.y + Math.max(...P.spitzen.map((s) => s.y));
-    this.stoff = stoff({ glanz: 0.22, person: { ...P.bilder, uTon: toene(farbe, aussehen), uLid: 0 } }); this.schatten = schattenstoff();
-    const N = this.netz = new THREE.SkinnedMesh(P.netz, this.stoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = new THREE.Sphere(V(0, 0.85, 0), 1.7); this.gruppe.add(N); N.bind(this.skelett, new THREE.Matrix4()); if (F) this.setzeAuf(F);
+    this.stoppeln = Bart && mitStoppeln(P.bilder.pMaske, Bart); this.stoff = stoff({ glanz: 0.22, person: { ...P.bilder, ...(Bart && { pMaske: this.stoppeln }), uTon: toene(farbe, aussehen), uLid: 0 } }); this.schatten = schattenstoff();
+    const N = this.netz = new THREE.SkinnedMesh(P.netz, this.stoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = new THREE.Sphere(V(0, 0.85, 0), 1.7); this.gruppe.add(N); N.bind(this.skelett, new THREE.Matrix4()); if (F) this.setzeAuf(F); if (Bart?.netz) this.setzeBart(Bart);
     // Grundrichtungen der Beine
     const ri = (von, nach) => { const d = V().copy(this.k[nach].o).sub(this.k[von].o).normalize(); return this.rahmen(d, V(0, 0, 1)).invert(); }; this.bein = {}; for (const n of 'RL') this.bein[n] = { o: ri(`bein${n}`, `knie${n}`), u: ri(`knie${n}`, `fuss${n}`), l1: this.k[`bein${n}`].o.distanceTo(this.k[`knie${n}`].o), l2: this.k[`knie${n}`].o.distanceTo(this.k[`fuss${n}`].o) };
     // Dinge in den Händen und am Gurt. Alle sind von Anfang an da und werden nur ein- und ausgeblendet
@@ -493,10 +513,17 @@ export class Figur {
   }
   /** Eine Frisur aufsetzen. Sie bekommt dieselben Farben wie die Figur und hängt am Kopf */
   setzeAuf(F) {
-    const { schaedel: [x, y, z, a, b, c] } = this.person, o = this.k.kopf.o, auf = new THREE.Matrix4().set(a, 0, 0, x - o.x, 0, b, 0, y - o.y, 0, 0, c, z - o.z, 0, 0, 0, 1);      // vom Raum des Schädels in den des Knochens
+    const { schaedel: [x, y, z, , b, c] } = this.person, o = this.k.kopf.o, auf = this.vomSchaedel(o);
     this.haarstoff = stoff({ glanz: 0.22, person: { ...F.bilder, uTon: this.stoff.userData.eigen.uTon.value, uLid: 0 } }); const N = this.haar = new THREE.SkinnedMesh(F.netz, this.haarstoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = this.netz.boundingSphere; this.gruppe.add(N);
     const Z = this.zopf = F.gelenke && new Zopf(F.gelenke.map(([v, w]) => V(x, y + v * b, z + w * c)), this), aufsFeld = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(auf); if (Z) this.gruppe.add(...Z.knochen);
     this.haarskelett = new THREE.Skeleton([this.k.kopf.b, ...(Z ? Z.knochen : [])], [auf, ...(Z ? Z.ruhe.slice(0, 3).map((r) => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z).multiply(aufsFeld)) : [])]); N.bind(this.haarskelett, new THREE.Matrix4()); this.spitzen = [...this.spitzen, ...F.spitzen.map((s) => s.clone().applyMatrix4(auf))]; this.hoch = o.y + Math.max(...this.spitzen.map((s) => s.y));
+  }
+  /** Vom Raum des Schädels in den eines Knochens */
+  vomSchaedel(o) { const [x, y, z, a, b, c] = this.person.schaedel; return new THREE.Matrix4().set(a, 0, 0, x - o.x, 0, b, 0, y - o.y, 0, 0, c, z - o.z, 0, 0, 0, 1); }
+  /** Ein Bart hängt am Kopf, die Spitze eines langen auch an der Brust */
+  setzeBart(F) {
+    this.bartstoff = stoff({ glanz: 0.22, person: { ...F.bilder, uTon: this.stoff.userData.eigen.uTon.value, uLid: 0 } }); const N = this.bart = new THREE.SkinnedMesh(F.netz, this.bartstoff), K = [this.k.kopf, this.k.brust]; N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = this.netz.boundingSphere; this.gruppe.add(N);
+    this.bartskelett = new THREE.Skeleton(K.map((k) => k.b), K.map((k) => this.vomSchaedel(k.o))); N.bind(this.bartskelett, new THREE.Matrix4());
   }
   /** Drehung aus der Richtung eines Glieds (von oben nach unten) und der Richtung, in die sein Gelenk nach vorn zeigt */
   rahmen(d, vorn, q = Q()) { const y = V().copy(d).negate(), x = V().crossVectors(y, vorn).normalize(), z = V().crossVectors(x, y); return q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }
@@ -620,7 +647,7 @@ export class Figur {
   /** Ort des Mundes in der Welt, für den Atem */
   mund(v = V()) { const b = this.k.kopf.b; b.updateWorldMatrix(true, false); return b.localToWorld(v.set(...this.person.orte.mund).sub(this.k.kopf.o)); }
   /** Netz und Bilder gehören der Person, die bleiben */
-  raeume() { for (const m of [this.stoff, this.haarstoff, this.schatten, this.ding, this.skelett, this.haarskelett]) m?.dispose(); this.gruppe.removeFromParent(); }
+  raeume() { for (const m of [this.stoff, this.stoppeln, this.haarstoff, this.bartstoff, this.schatten, this.ding, this.skelett, this.haarskelett, this.bartskelett]) m?.dispose(); this.gruppe.removeFromParent(); }
 }
 /** Wie sich die Finger einer Person um Axt und Stein legen, wird nur einmal gerechnet */
 function griffe(P, arm) { return P.griffe ||= { axt: griffStiel(arm, DING.axt.r), axtoben: griffStiel(arm, DING.axtoben.r), stein: griffUm(arm, STEIN.p, null, 0.043, { d: [10, 46], spreiz: [8, 2, -4, -10] }) }; }
