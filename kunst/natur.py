@@ -92,12 +92,14 @@ def vieleck(w, ebenen=13, mass=(1, 1, 1), ecken=7, fase=0.07, stufen=2, streu=0.
 
 
 # ------------------------------------------------------------------ Steine und Moos
-def fels(seed, flach=0.85, teile=2, moos=True):
+def fels(seed, flach=0.85, teile=2, moos=True, schatten_nur=False):
+    """schatten_nur: derselbe Stein mit einfachen Kanten, ohne Moos und eine Spur kleiner. Er wirft den Schatten, sieben Mal weniger Dreiecke"""
     w = W(seed)
+    fein = dict(stufen=1, teilen=0) if schatten_nur else {}
     Pn, Tn, n = [], [], 0
     for k in range(teile):
         g = 1.0 if k == 0 else w.uniform(0.45, 0.68)
-        P, T = vieleck(w, 12 if k == 0 else 9, (g, g * flach * w.uniform(0.85, 1.1), g * w.uniform(0.8, 1.0)), 7 if k == 0 else 3, 0.085)
+        P, T = vieleck(w, 12 if k == 0 else 9, (g, g * flach * w.uniform(0.85, 1.1), g * w.uniform(0.8, 1.0)), 7 if k == 0 else 3, 0.085, **fein)
         if k:
             a = w.random() * TAU
             P = P + V(np.cos(a) * 0.72, -0.25 * w.random(), np.sin(a) * 0.66)
@@ -110,6 +112,8 @@ def fels(seed, flach=0.85, teile=2, moos=True):
     P[:, 1] /= P[:, 1].max()
     N = normalen(P, T)
     T = T[(P[T][:, :, 1] > -0.32).any(1)]
+    if schatten_nur:
+        return Netz().dazu(P - N * 0.012, T, N, stoff='fels')
     B = bvh(P, T)
     p, t, nn, uv, i = kasten(P, T, N, 2.8)
     nz = Netz()
@@ -468,8 +472,30 @@ def wedel(nz, w, fuss, richt, oben, l, b, zaehne, ton, haengt, krone, w0, w1, ao
     nz.dazu(np.array(P), np.array(T), N, np.array(U), np.array(F), 'nadeln', np.array(A), np.array(X), durch)
 
 
+def wedel_fern(nz, w, fuss, richt, oben, l, b, zaehne, ton, haengt, krone, w0, w1, ao0=0.5, dach=0.42, durch=0.45, misch_n=0.5, stufe=1):
+    """Derselbe Wedel aus der Ferne: gleicher Ort, gleiche Grösse, gleiche Helligkeit, aber nur noch zwei Zacken je Seite (stufe 1), gar keine (stufe 2) oder ein einziges Dreieck (stufe 3)"""
+    v0 = w.random(1 + 4 * zaehne)[0]      # würfelt so oft wie wedel(), sonst sähe der nächste anders aus
+    r = einheit(richt)
+    s = einheit(np.cross(r, oben))
+    o = np.cross(s, r)
+    # Punkte: wie weit vorn, wie weit aussen (Anteil der halben Breite), wie hell, u im Bild. Die Rippe ist immer dabei
+    rippe = {1: [0, 0.52, 1.13], 2: [0, 1.13], 3: [1.13]}[stufe]
+    rand = {1: [(0.42, 1.02, 1.10, 1.0), (0.56, 0.60, 1.02, 0.74), (0.84, 0.84, 1.14, 1.0)], 2: [(0.50, 1.06, 1.08, 0.95)], 3: [(0.10, 1.02, 1.00, 0.95)]}[stufe]
+    ecken = [(t, 0, 0.92 + 0.22 * t, 0.5) for t in rippe] + [(t, q * x, f, 0.5 + q * (u - 0.5)) for q in (-1, 1) for t, x, f, u in rand]
+    t, x, f, u = np.array(ecken).T
+    P = fuss + r * (l * t)[:, None] + V(0, -1, 0) * (l * haengt * t ** 2)[:, None] + s * (x * b * 0.5)[:, None] - o * (np.abs(x) * b * 0.5 * dach)[:, None]
+    N = einheit(o * 0.8 + s * (np.sign(x) * dach)[:, None])
+    if krone is not None:
+        N = einheit(N * (1 - misch_n) + krone * misch_n)
+    n = len(rand)
+    links, rechts = [len(rippe) + i for i in range(n)], [len(rippe) + n + i for i in range(n)]
+    D = [[0, links[0], 1], [1, links[0], links[1]], [1, links[1], links[2]], [1, links[2], 2]] if stufe == 1 else [[0, links[0], 1]]
+    D = [d[::-1] for d in D] + [[rechts[links.index(k)] if k in links else k for k in d] for d in D] if stufe < 3 else [[1, 0, 2]]
+    nz.dazu(P, D, N, np.stack([u, v0 - t * l * 0.9], 1), ton * f[:, None], 'nadeln', ao0 + (1 - ao0) * np.clip(t + 0.35 * np.abs(x), 0, 1), w0 + (w1 - w0) * np.clip(t, 0, 1), durch)
+
+
 def fichtenast(nz, w, fuss, a, l, neig, dick, stufe, ton, h_rel, krone_y):
-    """Ein Ast: Holz, ein Wedel der Länge nach und mehrere zur Seite. neig: Steigung am Stamm, danach hängt er durch"""
+    """Ein Ast: Holz, ein Wedel der Länge nach und mehrere zur Seite. neig: Steigung am Stamm, danach hängt er durch. In jeder stufe sitzen dieselben Wedel am selben Ort"""
     aus = V(np.cos(a), 0, np.sin(a))
     r = einheit(aus + V(0, neig, 0))
     durch = 0.30 + 0.12 * w.random()
@@ -479,33 +505,34 @@ def fichtenast(nz, w, fuss, a, l, neig, dick, stufe, ton, h_rel, krone_y):
     if stufe == 0:
         t = np.linspace(0, 0.85, 4)
         rohr(nz, [c(x) for x in t], np.linspace(dick, dick * 0.25, len(t)), 4, 'rinde', '#c8b8ac', 1.4, 1, None, 0.45 + 0.4 * t, w0 + (w1 - w0) * t)
+    zweig = wedel if stufe == 0 else lambda *x: wedel_fern(*x, stufe=stufe)
     kr = einheit(aus * 0.85 + V(0, 0.75, 0))
     br = l * (0.20 + 0.10 * min(1, 1.6 / l))
-    seiten = {0: 4 if l > 1.8 else 3 if l > 0.9 else 1, 1: 1, 2: 0}[stufe]
+    seiten = 4 if l > 1.8 else 3 if l > 0.9 else 1
     quer = np.cross(aus, V(0, 1, 0))
     for i in range(seiten):
         s = 0.16 + 0.62 * (i + 0.5) / seiten + w.uniform(-0.03, 0.03)
         for q in (-1, 1):
-            ll = l * (0.62 - 0.36 * s) * w.uniform(0.85, 1.15) * (1 if stufe == 0 else 1.25)
+            ll = l * (0.62 - 0.36 * s) * w.uniform(0.85, 1.15)
             rr = einheit(d(s) * (0.55 + 0.35 * s) + quer * q * 0.95 + V(0, -0.14, 0))
-            wedel(nz, w, c(s) + V(0, -0.012 * l, 0), rr, V(0, 1, 0), ll, max(0.10, ll * (0.58 if stufe == 0 else 0.85)), {0: 3, 1: 2, 2: 2}[stufe], ton * w.uniform(0.86, 1.10), 0.24, kr, w0 + (w1 - w0) * s, w1 + 0.06, 0.30 + 0.5 * s)
-    t0 = 0.14 if stufe == 0 else 0.05
-    wedel(nz, w, c(t0), einheit(c(0.75) - c(t0)), V(0, 1, 0), l * (1 - t0) * 1.02, br * (1.45 if stufe == 0 else 1.9), {0: 5 if l > 1.4 else 3, 1: 3, 2: 2}[stufe], ton * w.uniform(0.95, 1.12), 0.16, kr, w0, w1, 0.32)
+            zweig(nz, w, c(s) + V(0, -0.012 * l, 0), rr, V(0, 1, 0), ll, max(0.10, ll * 0.58), 3, ton * w.uniform(0.86, 1.10), 0.24, kr, w0 + (w1 - w0) * s, w1 + 0.06, 0.30 + 0.5 * s)
+    zweig(nz, w, c(0.14), einheit(c(0.75) - c(0.14)), V(0, 1, 0), l * 0.86 * 1.02, br * 1.45, 5 if l > 1.4 else 3, ton * w.uniform(0.95, 1.12), 0.16, kr, w0, w1, 0.32)
 
 
 def fichte(seed, gross=True, stufe=0, h=None, r=None):
-    """stufe 0: nah, 1: mittel, 2: fern"""
+    """stufe 0: nah, 1: mittel, 2: fern, 3: für den Schatten und den Wald ganz hinten. Gewürfelt wird immer der ganze Baum, vereinfacht wird erst beim Zeichnen. Darum passen die Stufen aufeinander"""
     w, nz = W(seed), Netz()
     h = h or (15.0 if gross else 8.2)
     r = r or (0.5 if gross else 0.23)
     if gross:
-        H = {0: [-0.5, 0.0, 0.25, 0.6, 1.1, 1.8, 2.8, 4.2, 6.5, 10, 14.6], 1: [-0.5, 0.15, 0.9, 2.4, 5.0, 9.0, 14.4], 2: [-0.5, 1.2, 6, 14]}[stufe]
-        s = {0: 14, 1: 8, 2: 5}[stufe]
+        H = {0: [-0.5, 0.0, 0.25, 0.6, 1.1, 1.8, 2.8, 4.2, 6.5, 10, 14.6], 1: [-0.5, 0.0, 0.6, 1.8, 4.2, 9.0, 14.6], 2: [-0.5, 0.3, 1.8, 6.5, 14.6], 3: [-0.5, 1.0, 14.6]}[stufe]
+        s = {0: 14, 1: 8, 2: 5, 3: 4}[stufe]
     else:
-        H = {0: [-0.4, 0.0, 0.18, 0.5, 1.1, 2.0, 3.2, 4.8, 6.4, 7.9], 1: [-0.4, 0.2, 1.2, 3.4, 7.8], 2: [-0.4, 1, 7.6]}[stufe]
-        s = {0: 10, 1: 6, 2: 4}[stufe]
-    ort = stamm(nz, w, h, r, s, H, w.uniform(-1, 1), 1.0, 0.26 if gross else 0.18)
-    w = W(seed + 1000)      # die Krone ist in allen Stufen dieselbe
+        H = {0: [-0.4, 0.0, 0.18, 0.5, 1.1, 2.0, 3.2, 4.8, 6.4, 7.9], 1: [-0.4, 0.0, 0.5, 2.0, 7.9], 2: [-0.4, 0.4, 7.9], 3: [-0.4, 0.4, 7.9]}[stufe]
+        s = {0: 10, 1: 6, 2: 4, 3: 4}[stufe]
+    voll = lambda n: (TAU / n / np.sin(TAU / n)) ** 0.5      # Je weniger Seiten, desto dünner wirkt ein Rohr. So bleibt der Stamm gleich dick
+    ort = stamm(nz, w, h, r * voll(s) / voll(14 if gross else 10), s, H, w.uniform(-1, 1), 1.0, 0.26 if gross else 0.18)
+    w = W(seed + 1000)
     von, bis = (0.27, 0.955) if gross else (0.30, 0.95)      # die Krone beginnt über Kopfhöhe
     y, etagen = von * h, []
     while y < bis * h:
@@ -513,33 +540,17 @@ def fichte(seed, gross=True, stufe=0, h=None, r=None):
         etagen.append((y, t))
         y += (1.06 - 0.52 * t) * (1.0 if gross else 0.60) * w.uniform(0.85, 1.15)
     weit = 4.3 if gross else 2.05
-    if stufe == 2:      # fern: gezackte Schürzen übereinander, dicht und billig
-        for y, t in etagen:
-            lm, zahl, a0 = weit * (1 - t) ** 0.80 * (0.80 + 0.20 * glatt(0, 0.12, t)) + 0.30, 6 if t < 0.5 else 5, w.random() * TAU
-            m, P, N, U, F, A, X, T = ort(y), [], [], [], [], [], [], []
-            hoch = (3.0 if gross else 1.8) * (1 - 0.40 * t)
-            P.append(m + V(0, hoch * 0.42, 0)), N.append([0, 1, 0]), U.append([0.5, 0]), F.append([0.80, 0.86, 0.86]), A.append(0.42), X.append(0.3 * (y / h) ** 1.5)
-            for k in range(zahl * 2):
-                a, spitz = a0 + k / (zahl * 2) * TAU, k % 2 == 0
-                q = lm * (w.uniform(0.92, 1.14) if spitz else 0.60)
-                P.append(m + V(np.cos(a) * q, -(0.30 if spitz else 0.05) * lm * (0.75 - 0.75 * t) + w.uniform(-0.06, 0.06) * lm, np.sin(a) * q))
-                N.append(einheit(V(np.cos(a), 0.75, np.sin(a)))), U.append([0.5 + (0.45 if spitz else -0.1), 0.9 if spitz else 0.5]), A.append(1.0 if spitz else 0.62), X.append(0.3 * (y / h) ** 1.5 + 0.12)
-                F.append((misch(np.array([0.86, 0.93, 0.93]), np.array([1.12, 1.08, 0.94]), t) * (1.08 if spitz else 0.86)).tolist())
-            for k in range(zahl * 2):
-                T.append([0, 1 + (k + 1) % (zahl * 2), 1 + k])
-            nz.dazu(P, T, N, U, np.array(F), 'nadeln', A, X, 0.45)
-        etagen = []
-    for j, (y, t) in enumerate(etagen):
-        zahl = max(3, round((6.4 if gross else 5.4) - 2.4 * t - (0.8 if stufe == 2 else 0)))
+    for y, t in etagen:
+        zahl = max(3, round((6.4 if gross else 5.4) - 2.4 * t))
         a0 = w.random() * TAU
         lm = weit * (1 - t) ** 0.80 * (0.80 + 0.20 * glatt(0, 0.12, t)) + 0.28
         for i in range(zahl):
             a = a0 + (i + w.uniform(-0.22, 0.22)) / zahl * TAU
-            l = lm * w.uniform(0.74, 1.12) * (1.12 if stufe == 2 else 1)
+            l = lm * w.uniform(0.74, 1.12)
             hell = misch(np.array([0.82, 0.90, 0.92]), np.array([1.12, 1.08, 0.94]), np.clip(0.15 + 0.7 * t + w.normal(0, 0.2), 0, 1))
             fichtenast(nz, w, ort(y) + V(0, w.uniform(-0.12, 0.12), 0), a, l, 0.06 + 0.60 * t + w.normal(0, 0.05), 0.012 + 0.012 * l, stufe, hell, y / h, h)
     # Spitze
-    k, n = 1.0 if gross else 0.62, [7, 6, 5][stufe]
+    k, n = 1.0 if gross else 0.62, 7
     for y0, y1, rr in ((0.905, 0.985, 0.46), (0.945, 1.045, 0.27)):      # zwei gezackte Hütchen übereinander
         a0, P, F, N = w.random() * TAU, [ort(min(h * y1, h * 0.97)) + V(0, max(0, h * (y1 - 0.97)), 0)], [np.array([1.16, 1.12, 0.98])], [V(0, 1, 0)]
         for i in range(n * 2):
@@ -547,14 +558,15 @@ def fichte(seed, gross=True, stufe=0, h=None, r=None):
             q = rr * k * (w.uniform(0.9, 1.25) if sp else 0.55)
             P.append(ort(h * y0) + V(np.cos(a) * q, -0.24 * k * sp * w.uniform(0.7, 1.4), np.sin(a) * q)), F.append(np.array([1.02, 1.02, 0.94]) * (1.1 if sp else 0.86)), N.append(einheit(V(np.cos(a), 0.55, np.sin(a))))
         nz.dazu(P, [[0, 1 + (i + 1) % (n * 2), 1 + i] for i in range(n * 2)], N, [[0.5, 0]] + [[0.5 + (0.4 if i % 2 == 0 else 0.1) * (1 if i % 4 < 2 else -1), 0.8] for i in range(n * 2)], np.array(F), 'nadeln', [1.0] + [0.9, 0.6] * n, 0.36, 0.5)
-    if stufe == 0:      # dürre Zweige unter der Krone
+    if stufe < 2:      # dürre Zweige unter der Krone
         for i in range(8 if gross else 5):
             y = h * von * w.uniform(0.35, 1.0)
             a, l = w.random() * TAU, w.uniform(0.25, 0.95) * (1 if gross else 0.6)
             p = ort(y)
             d = V(np.cos(a), w.uniform(-0.25, 0.25), np.sin(a))
-            Z = np.array([p + d * (r * 0.7 + l * x) + V(0, -0.22 * l * x * x, 0) for x in np.linspace(0, 1, 4)])
-            rohr(nz, Z, np.linspace(0.018, 0.005, 4) * (1.2 if gross else 0.9), 4, 'rinde', '#b9a89c', 1.4, 1, None, 0.7, 0.02)
+            x = np.linspace(0, 1, [4, 2][stufe])
+            Z = p + d * (r * 0.7 + l * x[:, None]) + V(0, -0.22, 0) * l * x[:, None] ** 2
+            rohr(nz, Z, np.linspace(0.018, 0.005, len(x)) * (1.2 if gross else 0.9), [4, 3][stufe], 'rinde', '#b9a89c', 1.4, 1, None, 0.7, 0.02)
     return nz
 
 
@@ -596,7 +608,8 @@ def natur():
     gruen = [(0, '#4f6029'), (0.5, '#7c8636'), (1, '#a8a546')]
     d = {}
     for i, s in enumerate((3, 14, 27, 41, 58)):
-        d[f'fels{i}'] = lambda s=s, i=i: fels(s, [0.85, 0.7, 1.05, 0.8, 0.95][i], [2, 1, 2, 3, 1][i])
+        for f in (False, True):
+            d[f'fels{i}' + '_1' * f] = lambda s=s, i=i, f=f: fels(s, [0.85, 0.7, 1.05, 0.8, 0.95][i], [2, 1, 2, 3, 1][i], schatten_nur=f)
     for i, s in enumerate((5, 8, 13)):
         for f in (False, True):
             d[f'polster{i}' + '_1' * f] = lambda s=s, i=i, f=f: polster(s, 1.0, [0.20, 0.27, 0.16][i], [0.74, 0.86, 0.62][i], f)
@@ -623,6 +636,6 @@ def natur():
     d['liegend'] = lambda: liegend(62)
     for g in (True, False):
         for i in range(3):
-            for st in range(3):
+            for st in range(4):
                 d[f'fichte{"g" if g else "k"}{i}_{st}'] = lambda g=g, i=i, st=st: fichte(100 + 10 * i + (0 if g else 5), g, st)
     return d

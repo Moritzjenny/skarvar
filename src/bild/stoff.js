@@ -64,7 +64,10 @@ vec3 windig(vec3 p, vec3 wurzel, float weich){
   float k=weich*boe*uWind; b.y-=k*.25; return b*k*.34; }`;
 
 const VOR_ECKEN = /* glsl */`
-attribute vec4 ton; attribute vec4 art; varying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst;${WIND}${NEBEL}`;
+attribute vec4 ton; attribute vec4 art; varying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst;${WIND}${NEBEL}
+#ifdef LOEST
+  attribute float anteil; flat varying float vAnteil;
+#endif`;
 /** Ort in der Welt samt Wind. Derselbe Text steht im Schattenmaterial, sonst passen Ding und Schatten nicht zusammen */
 const ORT = /* glsl */`
 vec4 welt=vec4(transformed,1.);
@@ -154,7 +157,7 @@ const LEUTE_NACH = /* glsl */`
 { vec3 v=geometryViewDir, r=inverseTransformDirection(reflect(-v,normal),viewMatrix); float nv=clamp(dot(normal,v),0.,1.), b=.12+.75*lRau; vec4 k=lRau*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y;
   vec3 spiegel=mix(uNebel*.30,uHimmelOben,smoothstep(-b,b,r.y-.12))*(schattig*(.30+.70*offen)); outgoingLight+=lGlanz*(.35+.65*schattig)+spiegel*(lGrund*(k.z-1.04*a)+max(0.,k.w+1.04*a))+spiegel*material.diffuseColor*(stoffig*.8*pow(1.-nv,3.)); }`;
 /** Alles, was aus der Werkstatt kommt.
- *  wind: biegt sich. weicht: macht Platz, wenn man durchgeht. schwindet: verschwindet in der Ferne. loest: Nadeln direkt vor dem Auge werden durchscheinend. moos: Moos wächst obenauf. hand: gehört zu den eigenen Händen und liegt vor der Welt, so weit wie uHand sagt.
+ *  wind: biegt sich. weicht: macht Platz, wenn man durchgeht. schwindet: verschwindet in der Ferne. loest: Nadeln direkt vor dem Auge werden durchscheinend, und mit dem Attribut anteil geht ein Ding in ein anderes über: Eines blendet mit −1 … 0 ein, das andere mit 0 … 1 aus, zusammen decken sie jeden Punkt genau einmal. 0 heisst ganz da. moos: Moos wächst obenauf. hand: gehört zu den eigenen Händen und liegt vor der Welt, so weit wie uHand sagt.
  *  Je weniger verschiedene Farbteile daraus entstehen, desto kürzer lädt der erste Besuch: Der Treiber übersetzt jeden einzeln, gleiche nur einmal. Darum ist alles, was geht, ein Wert statt Text.
  *  vor: um so viele Meter näher zur Kamera sortiert, für Kerben im Stamm. blatt: von beiden Seiten gleich hell. gross: Stein und Moos behalten ihre Körnung, wenn das Ding grösser skaliert ist. glanz: Nässe. fern: für Dinge, die nie nah sind, ohne Relief. glas: für alles mit Feuerstein daran. Nur dort, denn schon der Text im Shader macht jeden Bildpunkt teurer.
  *  person: { Bilder, uTon, uLid }, gemalte Bilder statt Kacheln, für alles aus Haut und Haar (personbilder() in figur.js) */
@@ -172,6 +175,9 @@ export function stoff({ wind = false, weicht = false, schwindet = false, loest =
       #if defined(GROSS) && defined(USE_INSTANCING)
         if(art.x==1.||art.x==3.) vKachel*=length(instanceMatrix[0].xyz);
       #endif
+      #ifdef LOEST
+        vAnteil=anteil;
+      #endif
       #ifdef HAND
         gl_Position.z=gl_Position.w*(-1.+(gl_Position.z/gl_Position.w+1.)*uHand);
       #endif
@@ -181,7 +187,7 @@ export function stoff({ wind = false, weicht = false, schwindet = false, loest =
       #ifdef VOR
         worldPosition.xyz+=mat3(modelMatrix)*vec3(0.,0.,1.25);      // Eine Kerbe liegt im Stamm und wäre immer im Schatten: Ob Licht hineinfällt, entscheidet sich aussen vor der Rinde
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SCHATTEN).replace('#include <common>', `#include <common>\nvarying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst; uniform vec3 uLeuchtet, uNebel; uniform float uGlanz;\n${person ? 'uniform sampler2D pFarbe, pRelief, pMaske; uniform vec3 uTon[4]; uniform float uLid;\n' : ''}${KACHELN}`).replace('#include <color_pars_fragment>', '').replace('#include <color_fragment>', '')
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SCHATTEN).replace('#include <common>', `#include <common>\nvarying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst; uniform vec3 uLeuchtet, uNebel; uniform float uGlanz;\n${loest ? 'flat varying float vAnteil;\n' : ''}${person ? 'uniform sampler2D pFarbe, pRelief, pMaske; uniform vec3 uTon[4]; uniform float uLid;\n' : ''}${KACHELN}`).replace('#include <color_pars_fragment>', '').replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `
         #ifdef PERSON
           vec4 kb=texture2D(pRelief,vKachel), kc=texture2D(pFarbe,vKachel), km=texture2D(pMaske,vKachel); vec3 kr=kb.rgb; float schattig=kb.b, glatt=kc.a;      // Was Haut, Haar, Tuch und Kittel ist, steht im Bild
@@ -198,7 +204,7 @@ export function stoff({ wind = false, weicht = false, schwindet = false, loest =
           // Aus der Nähe kommt dieselbe Kachel nochmals fein darüber, sonst wäre sie dort verschwommen. Stoff, Fell und Schnittflächen (6, 8, 10) sind schon fein genug
           float abstand=distance(vWelt,uAuge);
           #ifdef LOEST
-            if(vLage==5.&&fract(52.9829189*fract(dot(gl_FragCoord.xy+uBildNr*5.588238,vec2(.06711056,.00583715))))>smoothstep(.40,1.30,abstand)) discard;      // Das Korn wechselt mit jedem Bild, das Glätten macht daraus einen weichen Schleier
+            { float q=fract(52.9829189*fract(dot(gl_FragCoord.xy+uBildNr*5.588238,vec2(.06711056,.00583715)))); if((vAnteil<0.?q>=1.+vAnteil:q<vAnteil)||(vLage==5.&&q>smoothstep(.40,1.30,abstand))) discard; }      // Das Korn wechselt mit jedem Bild, das Glätten macht daraus einen weichen Schleier
           #endif
           float nah=smoothstep(2.8,.7,abstand)*((vLage==6.||vLage==8.||vLage==10.)?0.:1.), ganz=smoothstep(1.,.4,abstand)*nah; vec2 kx=dFdx(vKachel)*4.7, ky=dFdy(vKachel)*4.7;
           if(nah>.01){ kd=mix(kd,textureGrad(kRelief,vec3(vKachel*4.7+.31,vLage),kx,ky).rgb,nah); diffuseColor.rgb*=1.+(kd.b-.5)*.62; }

@@ -54,7 +54,8 @@ node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschau
 | Trick | Wirkung |
 |---|---|
 | Wenige Bäume und Felsen, tausendfach verwendet, gedreht und gefärbt | kleiner Download, wenige Zeichenaufrufe |
-| Drei Fassungen je Baum. Schatten wirft immer eine einfachere | weniger Dreiecke, ohne dass man es sieht |
+| Vier Stufen je Baum, alle mit denselben Zweigen (`kunst/natur.py`). Wechselt ein Baum oder ein Feld Kraut die Stufe, gehen beide 0,8 s lang ineinander über (`wechsle` in `src/bild/wald.js`) | viel weniger Dreiecke, ohne dass etwas springt |
+| Schatten wirft immer das einfachste Netz, auch bei den Felsen | sie waren vorher über ein Drittel aller Dreiecke |
 | Nur zeichnen, was im Blick ist. Kleines Kraut schwindet in der Ferne in den Boden | dasselbe |
 | Die Szene darf kleiner gerechnet werden als das Bild. Jedes Bild ist um einen Bruchteil verschoben, zusammen ergeben sie glatte Kanten und feine Einzelheiten | die Grafikkarte rechnet bis zu viermal weniger Bildpunkte |
 | Kommt der Rechner nicht nach, geht die Schärfe der Szene stufenweise zurück. Alle paar Sekunden probiert das Spiel wieder eine Stufe mehr (`src/bild/guete.js`) | flüssig auch auf schwächeren Geräten, und nach einer Lastspitze wieder scharf |
