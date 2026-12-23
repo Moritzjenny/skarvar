@@ -27,7 +27,7 @@ Fetzen grauer Wolle am Ast.
 ### 0:00 Erwachen
 
 - **Man sieht:** Schwarz, dann gelben Stoff, durch den graues Licht fällt. Neben einem liegt die andere Person. Draussen Nebel, Fichten, eine kalte Feuerstelle, ein flacher Stein, ein grosser Fels.
-- **Man tut:** die halbe Scheibe vors Gesicht heben, aufstehen, hinauskriechen, sich umsehen. Die eigenen Hände, Ärmel und das Band am Handgelenk sieht man immer.
+- **Man tut:** die halbe Scheibe vors Gesicht heben, aufstehen, hinauskriechen, sich umsehen. Die eigenen Hände sieht man immer.
 - **Man findet heraus:** Ich habe nichts. Wir sind zu zweit. Da hängt ein dritter Schal.
 - **Technisch:** Beide Browser rechnen den Wald aus derselben Zahl, übertragen werden nur Personen und Veränderungen. Während der schwarzen Sekunden wird alles vorgewärmt, damit danach nichts ruckelt.
 

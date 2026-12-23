@@ -10,8 +10,8 @@ const W = resolve(dirname(fileURLToPath(import.meta.url)), '..'), kurz = (d) => 
 /** Fingerabdruck von Regeln und Server. Steckt in beiden Paketen: So merkt eine alte Seite, dass der Server neuer ist */
 const abdruck = () => JSON.stringify(kurz([...readdirSync(join(W, 'src/gemeinsam')).sort().map((f) => join('src/gemeinsam', f)), 'server/server.mjs'].map((f) => readFileSync(join(W, f), 'utf8')).join('\n')));
 
-/** Je Art von Datei die Felder eines Netzes: Bytes und Spalten, 0 Spalten sind die Dreiecke. Aufbau: kunst/netz.py, kunst/leute.py (drei Felder mehr), kunst/meshy.py und kunst/haar.py (nur ein Netz, es steht gleich im Kopf) */
-const F = [[2, 3], [1, 3], [1, 1], [2, 2], [1, 3], [1, 1], [1, 1], [2, 0]], FELDER = { SKM1: F, SKL1: [...F, [1, 1], [1, 4], [1, 4]], SKP1: [[2, 3], [1, 3], [2, 2], [1, 4], [1, 4], [2, 0]], SKH1: [[2, 3], [1, 3], [2, 2], [1, 1], [2, 0]] };
+/** Je Art von Datei die Felder eines Netzes: Bytes und Spalten, 0 Spalten sind die Dreiecke. Aufbau: kunst/netz.py, kunst/meshy.py und kunst/haar.py (nur ein Netz, es steht gleich im Kopf) */
+const FELDER = { SKM1: [[2, 3], [1, 3], [1, 1], [2, 2], [1, 3], [1, 1], [1, 1], [2, 0]], SKP1: [[2, 3], [1, 3], [2, 2], [1, 4], [1, 4], [2, 0]], SKH1: [[2, 3], [1, 3], [2, 2], [1, 1], [2, 0]] };
 /** Packt Netze dichter: Wo es sich lohnt, steht statt jedem Wert der Unterschied zum Wert davor in derselben Spalte, erst alle unteren, dann alle oberen Bytes. m.f merkt, in welchen Feldern. Zurück geht es mit src/bild/felder.js */
 export function dichte(d) {
   const l = d.readUInt32LE(4), kopf = JSON.parse(d.subarray(8, 8 + l)), daten = Buffer.from(d.subarray(8 + l));

@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright-core install --with-deps chromium
+      - run: npx playwright-core install chromium      # Was der Browser sonst noch braucht, ist auf den Rechnern von GitHub schon da
       - run: npm run probe -- ${{ matrix.teil }}
       - name: Bilder davon, wenn etwas schiefgeht
         if: failure()
