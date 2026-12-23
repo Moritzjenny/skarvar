@@ -2,21 +2,21 @@
 import * as THREE from 'three';
 import { gemach } from './anwaermen.js';
 import { felder } from './felder.js';
-/** Zuerst die Kacheln, Reihenfolge wie STOFF in kunst/netz.py, danach die gemalten Bilder der Figuren (kunst/leute.py), so viele wie SEITEN. GESAMT: so viele Bytes sind es ungefähr, nur für die Anzeige */
-export const SEITEN = 16, STOFFE = ['pfad', 'moos', 'waldboden', 'fels', 'rinde', 'nadeln', 'tuch', 'holz', 'schnitt', 'blatt', 'fell', 'flint', ...Array.from({ length: SEITEN }, (_, i) => `figur${i}`)];
-const N = 512, GESAMT = 5.1e6;
+/** Zuerst die Kacheln, Reihenfolge wie STOFF in kunst/netz.py, danach die gemalten Bilder der eigenen Hände (kunst/leute.py), so viele wie SEITEN */
+export const SEITEN = 2, STOFFE = ['pfad', 'moos', 'waldboden', 'fels', 'rinde', 'nadeln', 'tuch', 'holz', 'schnitt', 'blatt', 'fell', 'flint', ...Array.from({ length: SEITEN }, (_, i) => `figur${i}`)];
+const N = 512;
 
 /** Alle Kacheln liegen übereinander in zwei Texturen: Farbe, und Relief (Normale x, y, Höhe). So braucht der ganze Wald nur diese zwei.
- *  Bei den Figuren steht statt der Höhe, wie offen eine Stelle ist, und im vierten Wert, wie viel sie von ihrer gemalten Farbe behält, egal was man für Holz und Haare wählt */
+ *  Bei den Händen steht statt der Höhe, wie offen eine Stelle ist, und im vierten Wert, wie viel sie von ihrer gemalten Farbe behält, egal welche Haut man wählt. Der vierte Wert ihrer Farbe sagt, wie glatt sie ist */
 async function kacheln(pfad, stoffe, melde) {
   const f = new Uint8Array(N * N * 4 * stoffe.length), r = new Uint8Array(N * N * 4 * stoffe.length);
   await Promise.all(stoffe.map(async (name, lage) => {
     const b = await createImageBitmap(new Blob([await hole(`${pfad}kachel-${name}.webp`, melde)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const figur = name.startsWith('figur'), felder = figur ? 5 : 4, c = document.createElement('canvas'); c.width = N; c.height = N * felder;
+    const figur = name.startsWith('figur'), felder = figur ? 6 : 4, c = document.createElement('canvas'); c.width = N; c.height = N * felder;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close();
     const d = x.getImageData(0, 0, N, N * felder).data, o = N * N * 4 * lage, n = N * N * 4;
     f.set(d.subarray(0, n), o);
-    for (let i = 0; i < n; i += 4) { r[o + i] = d[n + i]; r[o + i + 1] = d[2 * n + i]; r[o + i + 2] = d[3 * n + i]; r[o + i + 3] = figur ? d[4 * n + i] : 0; }
+    for (let i = 0; i < n; i += 4) { r[o + i] = d[n + i]; r[o + i + 1] = d[2 * n + i]; r[o + i + 2] = d[3 * n + i]; r[o + i + 3] = figur ? d[4 * n + i] : 0; if (figur) f[o + i + 3] = d[5 * n + i]; }
   }));
   const textur = (d, farbe) => {
     const t = new THREE.DataArrayTexture(d, N, N, stoffe.length);
@@ -26,10 +26,10 @@ async function kacheln(pfad, stoffe, melde) {
   return { farbe: textur(f, true), relief: textur(r, false) };
 }
 /** Holt eine Datei und meldet unterwegs jedes Stück */
-async function hole(url, melde) { const a = await fetch(url); if (!a.ok) throw new Error(`${url}: ${a.status}`); const L = a.body.getReader(), T = []; let n = 0; for (;;) { const { done, value } = await L.read(); if (done) break; T.push(value); n += value.length; melde(value.length); } const d = new Uint8Array(n); let o = 0; for (const t of T) { d.set(t, o); o += t.length; } return d; }
+export async function hole(url, melde) { const a = await fetch(url); if (!a.ok) throw new Error(`${url}: ${a.status}`); const L = a.body.getReader(), T = []; let n = 0; for (;;) { const { done, value } = await L.read(); if (done) break; T.push(value); n += value.length; melde(value.length); } const d = new Uint8Array(n); let o = 0; for (const t of T) { d.set(t, o); o += t.length; } return d; }
 
-/** Beim Bauen wird modelle.bin gepackt (scripts/bau.mjs), in der Werkstatt liegt sie offen da */
-async function entpacke(d) { return d[0] === 0x1f && d[1] === 0x8b ? new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : d.buffer; }
+/** Beim Bauen werden die Netze gepackt (scripts/bau.mjs), in der Werkstatt liegen sie offen da */
+export async function entpacke(d) { return d[0] === 0x1f && d[1] === 0x8b ? new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : d.buffer; }
 /** Aufbau der Datei: siehe kunst/netz.py */
 function* modelle(puffer) {
   const s = new DataView(puffer); if (s.getUint32(0, false) !== 0x534b4d31) throw new Error('modelle.bin: falsches Format');
@@ -50,8 +50,8 @@ function* modelle(puffer) {
   return { netze, stoffe: kopf.stoffe };
 }
 
-/** pfad: Ordner mit Schrägstrich. wieweit(0 … 1): wird beim Laden immer wieder gerufen */
-export async function ladeKunst(pfad = 'kunst/', wieweit = () => {}) {
-  let da = 0; const melde = (n) => { da += n; wieweit(Math.min(1, da / GESAMT)); }, stoffe = STOFFE.map((s) => s); const [m, k] = await Promise.all([hole(`${pfad}modelle.bin`, melde).then(entpacke).then((p) => gemach(modelle(p))), kacheln(pfad, stoffe, melde)]);
+/** pfad: Ordner mit Schrägstrich. melde(Bytes): bei jedem Stück, das ankommt */
+export async function ladeKunst(pfad = 'kunst/', melde = () => {}) {
+  const stoffe = STOFFE.map((s) => s); const [m, k] = await Promise.all([hole(`${pfad}modelle.bin`, melde).then(entpacke).then((p) => gemach(modelle(p))), kacheln(pfad, stoffe, melde)]);
   if (m.stoffe.some((s, i) => s !== stoffe[i])) throw new Error('Kacheln und Modelle passen nicht zusammen'); return { netze: m.netze, stoffe, ...k };
 }

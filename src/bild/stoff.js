@@ -43,6 +43,9 @@ float getPointShadow(samplerCubeShadow karte,vec2 mass,float staerke,float bias,
 /** Was sich vom Licht abwendet, fragt seinen Schatten gar nicht erst ab. Blätter schon, sie lassen die Sonne durch. Brennt kein Feuer, fällt sein Licht ganz weg */
 const LICHT = THREE.ShaderChunk.lights_fragment_begin.replace(/(pointLight = pointLights\[ i \];)([\s\S]*?RE_Direct\([^;]*;)/, '$1 if(pointLight.color.r>.001){ $2 }').replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getPointShadow)/, 'if(dot(geometryNormal,directLight.direction)<=0.) directLight.color=vec3(0.); else directLight.color *= $1').replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getSunShadow)/, 'if(durch<=.01&&dot(geometryNormal,directLight.direction)<=0.) directLight.color=vec3(0.); else directLight.color *= $1');
 if (LICHT.split('directLight.color=vec3(0.)').length !== 3 || !LICHT.includes('pointLight.color.r>.001')) console.warn('Licht: three hat sich geändert, LICHT in stoff.js prüfen');
+/** Dasselbe für die Leute: Bei Haut und Haar läuft das Licht ein Stück um die Rundung herum, und der Rand der Schatten wird rötlich */
+const LEUTELICHT = LICHT.replaceAll('dot(geometryNormal,directLight.direction)<=0.', 'dot(lGlatt,directLight.direction)<=-lWeit').replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? get(?:Point|Sun)Shadow\([^;]*?\) : 1\.0);/g, 'directLight.color *= randrot($1);');
+if (LEUTELICHT.split('randrot(').length !== 3) console.warn('Licht: three hat sich geändert, LEUTELICHT in stoff.js prüfen');
 
 /** Nebel: dünn in der Weite, dichter in Senken. Zur Sonne hin leuchtet er */
 export const NEBEL = /* glsl */`
@@ -59,7 +62,10 @@ vec3 windig(vec3 p, vec3 wurzel, float weich){
   float k=weich*boe*uWind; b.y-=k*.25; return b*k*.34; }`;
 
 const VOR_ECKEN = /* glsl */`
-attribute vec4 ton; attribute vec4 art; varying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst;${WIND}${NEBEL}`;
+attribute vec4 ton; attribute vec4 art; varying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst;${WIND}${NEBEL}
+#ifdef BILD
+  flat varying float vArt; varying float vDuenn;
+#endif`;
 /** Ort in der Welt samt Wind. Derselbe Text steht im Schattenmaterial, sonst passen Ding und Schatten nicht zusammen */
 const ORT = /* glsl */`
 vec4 welt=vec4(transformed,1.);
@@ -88,11 +94,19 @@ vec3 farbeK(vec2 p,float l){ return texture(kFarbe,vec3(p,l)).rgb; }
 vec3 kippe(vec3 r){ vec2 n=(r.rg*255.-127.5)/127.5; return vec3(n.x,-n.y,sqrt(max(.02,1.-dot(n,n)))); }
 mat3 rahmen3(vec3 p,vec3 n,vec2 uv){ vec3 a=dFdx(p),b=dFdy(p); vec2 s=dFdx(uv),t=dFdy(uv); vec3 q=cross(b,n),r=cross(n,a),T=q*s.x+r*t.x,B=q*s.y+r*t.y; float d=max(dot(T,T),dot(B,B)); d=d<1e-18?0.:inversesqrt(d); return mat3(T*d,B*d,n); }`;
 
-/** Nach dem Licht: Schatten der Fugen, dunkler Wald, Licht durch Blätter und Tuch */
+/** Nach dem Licht: Schatten der Fugen, dunkler Wald, Licht durch Blätter und Tuch. Bei Haut wird es in den Falten nicht grau, sondern rot */
 const NACH_LICHT = /* glsl */`
+#ifdef BILD
+  vec3 falten=mix(vec3(schattig),pow(vec3(schattig),vec3(.55,.85,1.)),lHaut);
+#else
+  #define falten schattig
+#endif
 float offen=texture2D(uKarte,vWelt.xz/uWeite+.5).a; offen=mix(offen,1.,smoothstep(3.,15.,vWelt.y));
-reflectedLight.indirectDiffuse*=schattig*(.34+.66*offen)*mix(vec3(1.),vec3(1.55,1.04,.52),smoothstep(.86,.94,durch));      // Zelttuch: Das Himmelslicht kommt durch den Stoff und wird warm
-reflectedLight.directDiffuse*=.5+.5*schattig;
+reflectedLight.indirectDiffuse*=falten*((.34+.66*offen)*mix(vec3(1.),vec3(1.55,1.04,.52),smoothstep(.86,.94,durch)));      // Zelttuch: Das Himmelslicht kommt durch den Stoff und wird warm
+reflectedLight.directDiffuse*=.5+.5*falten;
+#ifdef BILD
+  reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(1.16,.97,.84),lHaut);      // auch im Schatten bleibt Haut warm
+#endif
 #if NUM_SUN_LIGHTS > 0
   if(durch>.01){ float hinten=max(0.,-dot(normal,directLight.direction)),gegen=pow(max(0.,dot(-geometryViewDir,directLight.direction)),4.);
     reflectedLight.directDiffuse+=pow(max(material.diffuseColor,0.),vec3(.82))*vec3(1.12,1.,.62)*directLight.color*RECIPROCAL_PI*durch*(.62*hinten+.55*gegen)*(.35+.65*schattig); }
@@ -116,20 +130,52 @@ if(vLage==11.){ vec3 v=geometryViewDir, r=inverseTransformDirection(reflect(-v,n
     for(int i=0;i<NUM_POINT_LIGHTS;i++){ vec3 l=pointLights[i].position-geometryPosition; float d=length(l); outgoingLight+=pointLights[i].color*getDistanceAttenuation(d,pointLights[i].distance,pointLights[i].decay)*.35*pow(max(dot(normal,normalize(v+l/d)),0.),45.); }
   #endif
 }`;
+/** Die Leute: Haut, Haar, Stoff, Leder und Messing, alles in einem Farbteil. Woraus eine Stelle ist, steht in art.z (ART in kunst/leute.py), wie glatt sie ist, im vierten Wert ihrer Farbe.
+ *  Haut: Licht dringt ein und kommt daneben wieder heraus, rotes am weitesten. Darum ist der Übergang zum Schatten weich und warm, kleine Unebenheiten verschwimmen im Roten, und dünne Stellen (Ohren, Nasenflügel, Finger) leuchten im Gegenlicht.
+ *  Dazu ein echter Glanzpunkt von Sonne und Feuer (GGX) und der gespiegelte Himmel. Alles nur gerechnet, ohne ein einziges Bild mehr zu lesen */
+const LEUTE = /* glsl */`
+varying vec3 vViewPosition; struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
+vec3 lGlatt=vec3(0.,0.,1.), lGrund=vec3(.04), lGlanz=vec3(0.); float lHaut=0., lWeit=0., lDuenn=0., lRau=.9;
+vec3 randrot(float s){ return mix(vec3(s),vec3(sqrt(s),s,s*(.6+.4*s)),lHaut*.7); }
+void RE_Direct_Leute(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){
+  vec3 l=directLight.direction, c=directLight.color*RECIPROCAL_PI; float n=dot(geometryNormal,l), g=dot(lGlatt,l);
+  vec3 w=vec3(1.,.40,.22)*lWeit, d=mix(vec3(n),mix(vec3(n),vec3(g),vec3(.75,.40,.15)),lHaut), hell=max(d+w,0.)/(1.+w); hell+=vec3(1.,.26,.10)*(lDuenn*(.34*max(0.,.25-g)+.36*pow(max(0.,-dot(geometryViewDir,l)),3.)));
+  reflectedLight.directDiffuse+=c*hell*material.diffuseColor;
+  if(n>0.){ vec3 h=normalize(l+geometryViewDir); float nh=max(dot(geometryNormal,h),0.), lh=max(dot(l,h),0.), a=lRau*lRau*lRau*lRau, q=nh*nh*(a-1.)+1.; lGlanz+=c*lGrund*(n*a/(q*q*max(.1,lh*lh)*(lRau*4.+2.))); } }
+void RE_IndirectDiffuse_Lambert(const in vec3 irradiance,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){ reflectedLight.indirectDiffuse+=irradiance*BRDF_Lambert(material.diffuseColor); }
+#define RE_Direct RE_Direct_Leute
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
+`;
+/** Vor dem Licht: Aus Art und Glätte werden die Werte für LEUTE. Augen (kb.a ist 1) sind nass und lassen kein Licht durch */
+const LEUTE_VOR = /* glsl */`
+#ifdef PERSON
+  float haut=km.x, strang=km.y, blank=0., stoffig=max(0.,1.-km.x-km.y)*step(glatt,.24);
+#else
+  float haut=step(.5,vArt)*step(vArt,1.5)*(1.-kb.a), strang=step(1.5,vArt)*step(vArt,2.5), blank=step(3.5,vArt), stoffig=step(vArt,.5);
+#endif
+lHaut=haut; lWeit=.40*haut+.16*strang; lDuenn=vDuenn*haut; lGlatt=glatteNormale; lRau=max(.2,.95-.78*glatt); lGrund=mix(vec3(.034),diffuseColor.rgb*.95,blank); diffuseColor.rgb*=1.-.75*blank;
+`;
+/** Nach dem Licht: der Glanz, der gespiegelte Himmel und auf Stoff ein feiner heller Flaum am Rand. Unten spiegelt sich der dunkle Wald */
+const LEUTE_NACH = /* glsl */`
+{ vec3 v=geometryViewDir, r=inverseTransformDirection(reflect(-v,normal),viewMatrix); float nv=clamp(dot(normal,v),0.,1.), b=.12+.75*lRau; vec4 k=lRau*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(k.x*k.x,exp2(-9.28*nv))*k.x+k.y;
+  vec3 spiegel=mix(uNebel*.30,uHimmelOben,smoothstep(-b,b,r.y-.12))*(schattig*(.30+.70*offen)); outgoingLight+=lGlanz*(.35+.65*schattig)+spiegel*(lGrund*(k.z-1.04*a)+max(0.,k.w+1.04*a))+spiegel*material.diffuseColor*(stoffig*.8*pow(1.-nv,3.)); }`;
 /** Alles, was aus der Werkstatt kommt.
  *  wind: biegt sich. weicht: macht Platz, wenn man durchgeht. schwindet: verschwindet in der Ferne. loest: Nadeln direkt vor dem Auge werden durchscheinend. moos: Moos wächst obenauf. hand: gehört zu den eigenen Händen und liegt immer vor der Welt (Tiefe unter HAND_TIEFE, daran erkennt sie das Glätten).
  *  Je weniger verschiedene Farbteile daraus entstehen, desto kürzer lädt der erste Besuch: Der Treiber übersetzt jeden einzeln, gleiche nur einmal. Darum ist alles, was geht, ein Wert statt Text.
  *  vor: um so viele Meter näher zur Kamera sortiert, für Kerben im Stamm. blatt: von beiden Seiten gleich hell. gross: Stein und Moos behalten ihre Körnung, wenn das Ding grösser skaliert ist. glanz: Nässe. fern: für Dinge, die nie nah sind, ohne Relief. glas: für alles mit Feuerstein daran. Nur dort, denn schon der Text im Shader macht jeden Bildpunkt teurer.
  *  bild: fertig gemalte Bilder statt Kacheln, für die Figuren (Aufbau siehe kacheln() in kunst.js) */
 export const HAND_TIEFE = 0.3;
-export function stoff({ wind = false, weicht = false, schwindet = false, loest = false, moos = false, hand = false, vor = 0, blatt = false, gross = false, glanz = 0.5, leuchtet = null, fern = false, glas = false, bild = false } = {}) {
+export function stoff({ wind = false, weicht = false, schwindet = false, loest = false, moos = false, hand = false, vor = 0, blatt = false, gross = false, glanz = 0.5, leuchtet = null, fern = false, glas = false, bild = false, person = null } = {}) {
   const m = new THREE.MeshLambertMaterial({ side: blatt ? THREE.DoubleSide : THREE.FrontSide }); m.fog = false;
-  m.defines = { ...(wind && { WIND_AN: 1 }), ...(weicht && { WEICHT: 1 }), ...(schwindet && { SCHWINDET: 1 }), ...(loest && { LOEST: 1 }), ...(moos && { MOOS: 1 }), ...(hand && { HAND: 1 }), ...(vor && { VOR: vor.toFixed(3) }), ...(blatt && { BLATT: 1 }), ...(gross && { GROSS: 1 }), ...(fern && { FERN: 1 }), ...(bild && { BILD: 1 }) };
-  m.userData.eigen = { uLeuchtet: w(leuchtet || new THREE.Color(0, 0, 0)), uGlanz: w(glanz) };
+  m.defines = { ...(wind && { WIND_AN: 1 }), ...(weicht && { WEICHT: 1 }), ...(schwindet && { SCHWINDET: 1 }), ...(loest && { LOEST: 1 }), ...(moos && { MOOS: 1 }), ...(hand && { HAND: 1 }), ...(vor && { VOR: vor.toFixed(3) }), ...(blatt && { BLATT: 1 }), ...(gross && { GROSS: 1 }), ...(fern && { FERN: 1 }), ...(bild && { BILD: 1 }), ...(person && { PERSON: 1 }) };
+  m.userData.eigen = { uLeuchtet: w(leuchtet || new THREE.Color(0, 0, 0)), uGlanz: w(glanz), ...(person && Object.fromEntries(Object.entries(person).map(([k, x]) => [k, w(x)]))) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, m.userData.eigen);
     s.vertexShader = s.vertexShader.replace('#include <color_pars_vertex>', '').replace('#include <color_vertex>', '').replace('#include <common>', `#include <common>\n${VOR_ECKEN}`).replace('#include <project_vertex>', `${ORT}
       vWelt=welt.xyz; vLage=art.x; vDurch=art.y/252.; vTon=vec4(pow(ton.rgb*2.,vec3(2.2)),ton.a); vKachel=uv; vDunst=vec4(dunst(normalize(vWelt-uAuge)),truebe(uAuge,vWelt));      // Der Nebel ändert sich so sanft, dass er je Ecke genügt
+      #ifdef BILD
+        vArt=floor(art.z/32.); vDuenn=art.z/31.-vArt*32./31.;
+      #endif
       #ifdef USE_INSTANCING_COLOR
         vTon.rgb*=instanceColor;      // Die Farbe des einzelnen Stücks. Hier statt je Bildpunkt, dann haben Schwärme und Einzelnes denselben Farbteil
       #endif
@@ -144,18 +190,29 @@ export function stoff({ wind = false, weicht = false, schwindet = false, loest =
       #endif`).replace('#include <worldpos_vertex>', `vec4 worldPosition=welt;
       #ifdef VOR
         worldPosition.xyz+=mat3(modelMatrix)*vec3(0.,0.,1.25);      // Eine Kerbe liegt im Stamm und wäre immer im Schatten: Ob Licht hineinfällt, entscheidet sich aussen vor der Rinde
+      #endif
+      #ifdef BILD
+        worldPosition.xyz+=uSonne*(.03*vDuenn);      // Ein Ohr steht sich selbst im Licht. Es soll aber durchscheinen
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SCHATTEN).replace('#include <common>', `#include <common>\nvarying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst; uniform vec3 uLeuchtet, uNebel; uniform float uGlanz;\n${KACHELN}`).replace('#include <color_pars_fragment>', '').replace('#include <color_fragment>', '')
+    if (bild) s.vertexShader = s.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+#if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 0
+  for(int i=0;i<NUM_POINT_LIGHT_SHADOWS;i++) vPointShadowCoord[i].xyz*=1.-min(.5,.03*vDuenn/max(.05,length(vPointShadowCoord[i].xyz)));
+#endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', SCHATTEN).replace('#include <common>', `#include <common>\nvarying vec3 vWelt; varying vec2 vKachel; varying vec4 vTon; varying float vDurch; flat varying float vLage; varying vec4 vDunst; uniform vec3 uLeuchtet, uNebel; uniform float uGlanz;\n${bild ? 'flat varying float vArt; varying float vDuenn;\n' : ''}${person ? 'uniform sampler2D pFarbe, pRelief, pMaske; uniform vec3 uTon[4]; uniform float uLid;\n' : ''}${KACHELN}`).replace('#include <color_pars_fragment>', '').replace('#include <color_fragment>', '')
       .replace('#include <map_fragment>', `
-        #ifdef BILD
-          vec4 kb=texture(kRelief,vec3(vKachel,vLage)); vec3 kr=kb.rgb, eigen=mix(max(vTon.rgb,0.),vec3(1.),kb.a); float schattig=kb.b;
+        #ifdef PERSON
+          vec4 kb=texture2D(pRelief,vKachel), kc=texture2D(pFarbe,vKachel), km=texture2D(pMaske,vKachel); vec3 kr=kb.rgb; float schattig=kb.b, glatt=kc.a;      // Was Haut, Haar, Tuch und Kittel ist, steht im Bild
+          diffuseColor.rgb*=kc.rgb*(max(0.,1.-dot(km,vec4(1.)))+km.x*uTon[0]+km.y*uTon[1]+km.z*uTon[2]+km.w*uTon[3]);
+          if(uLid>.02&&kb.a>.1){ float p=(1.-kb.a)*1.25, zu=smoothstep(uLid+.03,uLid-.05,p); diffuseColor.rgb=mix(diffuseColor.rgb,uTon[0]*mix(.15,.215,smoothstep(.0,.35,p)),zu)*(1.-.8*smoothstep(.17,.03,abs(p-uLid+.03))); km=mix(km,vec4(1.,0.,0.,0.),zu); kr.rg=mix(kr.rg,vec2(.5),zu); glatt=mix(glatt,.42,zu); }      // Das Lid kommt herunter: In kb.a steht, ab wann es eine Stelle deckt
+        #elif defined(BILD)
+          vec4 kb=texture(kRelief,vec3(vKachel,vLage)), kc=texture(kFarbe,vec3(vKachel,vLage)); vec3 kr=kb.rgb; float schattig=kb.b, glatt=kc.a; diffuseColor.rgb*=kc.rgb*mix(max(vTon.rgb,0.),vec3(1.),kb.a);
         #else
           #ifndef FERN
             vec3 kr=relief(vKachel,vLage);
           #endif
-          vec3 eigen=max(vTon.rgb,0.); float schattig=clamp(vTon.a,0.,1.);
+          float schattig=clamp(vTon.a,0.,1.); diffuseColor.rgb*=farbeK(vKachel,vLage)*max(vTon.rgb,0.);
         #endif
-        diffuseColor.rgb*=farbeK(vKachel,vLage)*eigen; float durch=clamp(vDurch,0.,1.), glanz=uGlanz; vec3 kd=vec3(.5);
+        float durch=clamp(vDurch,0.,1.), glanz=uGlanz; vec3 kd=vec3(.5);
         #if !defined(HAND) && !defined(FERN) && !defined(BILD)
           // Aus der Nähe kommt dieselbe Kachel nochmals fein darüber, sonst wäre sie dort verschwommen. Stoff, Fell und Schnittflächen (6, 8, 10) sind schon fein genug
           float abstand=distance(vWelt,uAuge);
@@ -181,9 +238,9 @@ export function stoff({ wind = false, weicht = false, schwindet = false, loest =
           { vec3 nw=inverseTransformDirection(glatteNormale,viewMatrix); vec2 p=vWelt.xz*.667; vec3 rm=relief(p,1.); float fleck=relief(vWelt.xz*.13+vWelt.y*.07,1.).b;
             float a=smoothstep(.02,.16,nw.y-.74+(rm.b-.5)*.34+(fleck-.5)*.5); if(a>.01){ diffuseColor.rgb=mix(diffuseColor.rgb,farbeK(p,1.)*(.72+.35*a),a); vec3 q=kippe(rm); normal=normalize(mix(normal,normalize(glatteNormale+mat3(viewMatrix)*vec3(q.x,0.,q.y)*.9),a)); glanz*=1.-.7*a; } }
         #endif
-        float nass=uNass*(1.-smoothstep(uDach.w+.3,uDach.w-.3,length(vWelt.xz-uDach.xy))*step(vWelt.y,uDach.z)); diffuseColor.rgb*=1.-.42*nass*glanz; totalEmissiveRadiance+=uLeuchtet*vTon.rgb;`)
-      .replace('#include <lights_fragment_begin>', LICHT).replace('#include <aomap_fragment>', NACH_LICHT)
-      .replace('#include <opaque_fragment>', `${NASS}\n${glas ? GLAS : ''}\n#include <opaque_fragment>`)
+        float nass=uNass*(1.-smoothstep(uDach.w+.3,uDach.w-.3,length(vWelt.xz-uDach.xy))*step(vWelt.y,uDach.z)); diffuseColor.rgb*=1.-.42*nass*glanz; totalEmissiveRadiance+=uLeuchtet*vTon.rgb;${bild ? LEUTE_VOR : ''}`)
+      .replace('#include <lights_lambert_pars_fragment>', bild ? LEUTE : '#include <lights_lambert_pars_fragment>').replace('#include <lights_fragment_begin>', bild ? LEUTELICHT : LICHT).replace('#include <aomap_fragment>', NACH_LICHT)
+      .replace('#include <opaque_fragment>', `${NASS}\n${glas ? GLAS : ''}${bild ? LEUTE_NACH : ''}\n#include <opaque_fragment>`)
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb=mix(gl_FragColor.rgb,vDunst.rgb,vDunst.a);');
   };
   m.customProgramCacheKey = () => ['stoff', JSON.stringify(m.defines), glas].join();

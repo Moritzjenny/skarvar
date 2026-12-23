@@ -31,7 +31,7 @@ export class Bild {
    *  Alles in kleinen Stücken, die Seite bleibt bedienbar. gel, z: womit die Startseite beginnt. wieweit(0 … 1) */
   async bereite(kunst, leute, gel, z, wieweit = () => {}) {
     await gemach(this.richtetEin(kunst, leute)); wieweit(0.04); await gemach(this.baut(gel)); wieweit(0.12); const probe = probezustand(z, gel); this.haende.zeig('r', 'axt1'); this.haende.zeig('l', 'grasbuendel'); this.stein.forme([{ x: 0, y: 0, da: true, k: true, kruste: false }], [[0, 0], [1, 0], [0, 1], [1, 1]], 1, 1);
-    try { this.kalt = await waermeAn(this.r, () => this.maleAlles(probe), { szene: this.szene, kamera: this.kamera, texturen: [kunst.farbe, kunst.relief], zugleich: this.schlicht, wieweit: (k) => wieweit(0.12 + 0.88 * k) }); } catch (e) { console.error('Vorwärmen', e); }      // Dann ruckelt es beim ersten Mal, aber gespielt wird trotzdem
+    try { this.kalt = await waermeAn(this.r, () => this.maleAlles(probe), { szene: this.szene, kamera: this.kamera, texturen: this.texturen, zugleich: this.schlicht, wieweit: (k) => wieweit(0.12 + 0.88 * k) }); } catch (e) { console.error('Vorwärmen', e); }      // Dann ruckelt es beim ersten Mal, aber gespielt wird trotzdem
     this.leereLeute(); this.haende.gruppe.visible = false; this.feuerKraft = 0; this.pupille = 1; this.wo.set(0, -99, 0); this.da = true;
   }
   /** Zeichnet, was da ist, auch was gerade versteckt oder nicht im Bild ist */
@@ -40,8 +40,8 @@ export class Bild {
     this.feuerKraft = 1; try { this.male(z, { ich: 'ich', augen: 'ich', blick: { tempo: 0, phase: 0, scheibe: 0 }, dt: 0, neu: true }); } finally { delete nach.zeichne; for (const [n, v, f] of war) { n.visible = v; n.frustumCulled = f; } }
   }
   *richtetEin(kunst, leute) {
-    this.k = kunst; this.volk = leute; const s = this.szene; this.wald = new Wald(kunst); s.add(this.wald.gruppe); yield; this.himmel = new Himmel(s); yield; this.wetter = new Wetter(); this.teilchen = this.wetter.teilchen; this.nach = new Nachbild(this.r); yield; this.lager = new Lager(kunst, this.wald, s); yield; this.sachen = new Sachen(kunst, this.wald, s); yield; this.stein = new Rohling(kunst, s); yield;
-    if (this.schlicht) { Object.assign(this.nach.an, { strahlen: false, schein: false, glatt: false }); this.wald.fein = 0.12; for (const t of [kunst.farbe, kunst.relief]) t.anisotropy = 1; } this.haende = new Haende(kunst, leute); this.haende.gruppe.visible = false; this.kamera.add(this.haende.gruppe);
+    this.k = kunst; this.volk = leute; this.texturen = [kunst.farbe, kunst.relief, ...leute.personen.flatMap((p) => Object.values(p.bilder))]; const s = this.szene; this.wald = new Wald(kunst); s.add(this.wald.gruppe); yield; this.himmel = new Himmel(s); yield; this.wetter = new Wetter(); this.teilchen = this.wetter.teilchen; this.nach = new Nachbild(this.r); yield; this.lager = new Lager(kunst, this.wald, s); yield; this.sachen = new Sachen(kunst, this.wald, s); yield; this.stein = new Rohling(kunst, s); yield;
+    if (this.schlicht) { Object.assign(this.nach.an, { strahlen: false, schein: false, glatt: false }); this.wald.fein = 0.12; for (const t of this.texturen) t.anisotropy = 1; } this.haende = new Haende(kunst, leute); this.haende.gruppe.visible = false; this.kamera.add(this.haende.gruppe);
     this.guete = new Guete(innerWidth * innerHeight * this.dichte ** 2); this.groesse();
   }
   dichteste() { return Math.min(2, globalThis.devicePixelRatio || 1, Math.sqrt(GROESSTES / Math.max(1, innerWidth * innerHeight))); }

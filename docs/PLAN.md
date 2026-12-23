@@ -14,7 +14,7 @@ Stand 23.12.2026. Jeder Schritt endet mit etwas, das Moritz im Browser ausprobie
 
 1. ✓ Wald, Lager, Licht, Wetter und die goldene Stimmung am Morgen (Moritz: «fantastisch»)
 2. ✓ Alles aus den eigenen Augen: Hände, Axt, Klinge schlagen, Feuer bohren
-3. ✓ Die Leute: Kernholz, aus Holz geschnitzt, auf der Startseite anpassbar (Holz, Gesicht, Frisur, Haare, Bart, Weste, Halstuch). Aus den eigenen Augen nur schwebende Hände. Austauschbare Ausrüstung folgt mit den ersten Funden in Schritt 4
+3. ✓ Die Leute: stilisierte Menschen, die Moritz mit Meshy macht. Die erste ist im Spiel, Haut, Haare, Kittel und Halstuch sind am Anfang wählbar. Aus den eigenen Augen nur schwebende Hände. Weitere Personen folgen, austauschbare Ausrüstung mit den ersten Funden in Schritt 4
 4. ✓ Seit dem 23.12.2026 live auf skarvar.com. Aus der ersten Runde (23.12.2026): Nach dem Feuer war unklar, wie es weitergeht, und die Startseite stand beim Laden still. Beides ist behoben
 
 Koop ist der Kern, aber alles geht auch allein: Jeder Schritt wird allein und zu zweit ausprobiert, dazu einmal zu viert.

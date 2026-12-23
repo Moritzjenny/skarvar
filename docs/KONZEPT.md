@@ -16,7 +16,7 @@ Stand 23.12.2026. Gebaut ist die erste Nacht. **Von Moritz** ist gesetzt, **Vors
 - Seile und Fracht über Schluchten sind **nur ein Einfall unter vielen,** nicht zentral. Das darf irgendwann einmal vorkommen.
 - Rätsel gehören dazu, nicht nur Sammeln und Bauen.
 - **Am Anfang stellt man sich seine Figur leicht selbst zusammen, und das ist dann der eigene Charakter.** Alle starten schlicht, danach zeigt die Ausrüstung, wie weit man ist. (22.12.2026)
-- **Die Spielfigur ist Kernholz,** geschnitzt und bemalt (23.12.2026, Aussehen in `STIL.md`). Von den anderen Entwürfen kommen das Strohvolk oder der Klotz später vielleicht als Leute vor, denen man unterwegs begegnet.
+- **Die Spielfiguren sind Menschen aus Fleisch und Blut,** stilisiert. Moritz macht sie mit Meshy, die erste ist im Spiel (23.12.2026, Aussehen in `STIL.md`). Von den früheren Entwürfen kommen das Strohvolk oder der Klotz später vielleicht als Leute vor, denen man unterwegs begegnet.
 - **Koop ist der Kern, aber alles geht auch allein.** Gewisse Sachen sind zu zweit um einiges einfacher oder gehen raffiniert anders. (22.12.2026, ersetzt «gewisse Aufgaben MUSS man zu zweit machen»)
 - **Bis zu vier Leute können zusammen spielen. Entworfen sind die Rätsel aber für eine oder zwei Personen,** mit unterschiedlichen Wegen und unterschiedlich schnell. (22.12.2026)
 - **Man kann sich registrieren.** Spielstand, Ausrüstung und alles zur Figur gehören zum Konto, jede Person hat ihr eigenes Login und behält ihre Sachen.
@@ -86,8 +86,8 @@ grössere Gruppe etwas mehr: mehr Holz, ein grösseres Dach.
 ## Vorschlag: die eigene Figur
 
 - **Der Einstieg gehört zur Geschichte:** Man hat keine Erinnerung, beugt sich vor dem Zelt über eine Pfütze und sieht zum ersten Mal sein Gesicht. Dort wählt man aus, wer man ist.
-- **Zur Wahl stehen wenige, gute Teile** (gebaut): Holzton, Gesicht, Frisur und Haarfarbe, Bart, Farbe von Weste und Halstuch, Name.
-- **Alle beginnen gleich:** Hemd, Weste, Hose, Stiefel, Halstuch. Man erkennt sich an Tuch, Haar und Umriss.
+- **Zur Wahl stehen wenige, gute Teile** (gebaut): die Person (bis jetzt eine, weitere folgen), Farbe von Haut, Haaren, Kittel und Halstuch, Name. Frisur und Bart gehören fest zur Person.
+- **Alle beginnen gleich:** Kittel, Hose, Stiefel, Halstuch. Man erkennt sich an Tuch, Haar und Umriss.
 - **Alles Weitere verdient man sich** und trägt es sichtbar. Jedes Stück passt jeder Figur und kann etwas (Vorlage: `bilder/figuren-ausruestung.jpg`):
 
   | Stück | Was es bringt |

@@ -10,14 +10,14 @@ const W = resolve(dirname(fileURLToPath(import.meta.url)), '..'), kurz = (d) => 
 /** Fingerabdruck von Regeln und Server. Steckt in beiden Paketen: So merkt eine alte Seite, dass der Server neuer ist */
 const abdruck = () => JSON.stringify(kurz([...readdirSync(join(W, 'src/gemeinsam')).sort().map((f) => join('src/gemeinsam', f)), 'server/server.mjs'].map((f) => readFileSync(join(W, f), 'utf8')).join('\n')));
 
-/** Je Feld eines Netzes: Bytes und Spalten. Reihenfolge wie in kunst/netz.py, bei den Figuren kommen die letzten drei dazu (kunst/leute.py) */
-const FELDER = [[2, 3], [1, 3], [1, 1], [2, 2], [1, 3], [1, 1], [1, 1], [2, 1], [1, 1], [1, 4], [1, 4]];
+/** Je Art von Datei die Felder eines Netzes: Bytes und Spalten, 0 Spalten sind die Dreiecke. Aufbau: kunst/netz.py, kunst/leute.py (drei Felder mehr) und kunst/meshy.py (nur ein Netz, es steht gleich im Kopf) */
+const F = [[2, 3], [1, 3], [1, 1], [2, 2], [1, 3], [1, 1], [1, 1], [2, 0]], FELDER = { SKM1: F, SKL1: [...F, [1, 1], [1, 4], [1, 4]], SKP1: [[2, 3], [1, 3], [2, 2], [1, 4], [1, 4], [2, 0]] };
 /** Packt Netze dichter: Wo es sich lohnt, steht statt jedem Wert der Unterschied zum Wert davor in derselben Spalte, erst alle unteren, dann alle oberen Bytes. m.f merkt, in welchen Feldern. Zurück geht es mit src/bild/felder.js */
 export function dichte(d) {
-  const l = d.readUInt32LE(4), kopf = JSON.parse(d.subarray(8, 8 + l)), daten = Buffer.from(d.subarray(8 + l)), arten = d.toString('latin1', 0, 4) === 'SKL1' ? FELDER : FELDER.slice(0, 8);
-  for (const m of kopf.netze) {
-    let o = m.o; m.f = 0; for (const [k, [b, spalten]] of arten.entries()) {
-      const zahl = k === 7 ? m.i : m.e * spalten, roh = daten.subarray(o, o + zahl * b), neu = Buffer.alloc(zahl * b), wert = (i) => (b > 1 ? roh.readUInt16LE(i * 2) : roh[i]), weg = 32 - 8 * b; let q = 0;
+  const l = d.readUInt32LE(4), kopf = JSON.parse(d.subarray(8, 8 + l)), daten = Buffer.from(d.subarray(8 + l));
+  for (const m of kopf.netze || [kopf]) {
+    let o = m.o || 0; m.f = 0; for (const [k, [b, breit]] of FELDER[d.toString('latin1', 0, 4)].entries()) {
+      const zahl = breit ? m.e * breit : m.i, spalten = breit || 1, roh = daten.subarray(o, o + zahl * b), neu = Buffer.alloc(zahl * b), wert = (i) => (b > 1 ? roh.readUInt16LE(i * 2) : roh[i]), weg = 32 - 8 * b; let q = 0;
       for (let s = 0; s < spalten; s++) for (let i = s, vor = 0; i < zahl; i += spalten, q++) { const w = wert(i), e = (w - vor) << weg >> weg, z = (e << 1) ^ (e >> 31); vor = w; neu[q] = z & 255; if (b > 1) neu[zahl + q] = (z >> 8) & 255; }
       if (gzipSync(neu).length < gzipSync(roh).length * 0.97) { roh.set(neu); m.f |= 1 << k; } o += Math.ceil(zahl * b / 4) * 4;
     }

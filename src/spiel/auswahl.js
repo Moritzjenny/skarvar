@@ -3,7 +3,7 @@ import { AUSWAHL, zuege } from '../bild/figur.js';
 import { FARBEN } from '../gemeinsam/daten.js';
 import { aussehen } from '../gemeinsam/figur.js';
 
-const TITEL = { haut: 'Holz', gesicht: 'Gesicht', frisur: 'Frisur', haar: 'Haare', bart: 'Bart', kleid: 'Weste', farbe: 'Halstuch' }, LISTE = { ...AUSWAHL, farbe: FARBEN }, ZEILEN = Object.keys(TITEL).filter((k) => LISTE[k]);
+const TITEL = { gesicht: 'Person', haut: 'Haut', haar: 'Haare', kleid: 'Kittel', farbe: 'Halstuch' }, LISTE = { ...AUSWAHL, farbe: FARBEN }, ZEILEN = Object.keys(TITEL).filter((k) => LISTE[k].length > 1);      // Wo es nur eines gibt, gibt es nichts zu wählen
 const zufall = (n) => Math.floor(Math.random() * n), neu = (tag, mehr) => Object.assign(document.createElement(tag), mehr), knopf = (text, sagt, tu) => { const b = neu('button', { type: 'button', textContent: text }); b.setAttribute('aria-label', sagt); b.addEventListener('click', tu); return b; };
 /** Einer der vier Vorschläge, damit nicht alle gleich anfangen. Ohne Nummer irgendeiner */
 export const vorschlag = (farbe = zufall(FARBEN.length)) => ({ farbe, aussehen: aussehen(zuege(farbe)) });
@@ -14,8 +14,8 @@ export class Auswahl {
   nimm({ farbe, aussehen: A }) { this.wahl = { farbe: farbe % FARBEN.length || 0, aussehen: aussehen(A || zuege(farbe)) }; this.zeige(); }
   ist(k) { return (k === 'farbe' ? this.wahl.farbe : this.wahl.aussehen[k]) % LISTE[k].length; }
   setze(k, i) { if (k === 'farbe') this.wahl.farbe = i; else this.wahl.aussehen[k] = i; this.zeige(); }
-  /** Irgendeine Figur, alles gewürfelt. Bärte kommen bei den zwei feineren Gesichtern seltener vor */
-  wuerfle() { const A = this.wahl.aussehen; for (const k of ZEILEN) { const i = zufall(LISTE[k].length); if (k === 'farbe') this.wahl.farbe = i; else A[k] = i; } if (A.gesicht > 1 && Math.random() < 0.75) A.bart = 0; this.zeige(); }
+  /** Irgendeine Figur, alles gewürfelt */
+  wuerfle() { const A = this.wahl.aussehen; for (const k of ZEILEN) { const i = zufall(LISTE[k].length); if (k === 'farbe') this.wahl.farbe = i; else A[k] = i; } this.zeige(); }
   zeige() { for (const z of this.zeichen) z(); this.geaendert(this.wahl); }
   farben(z, k) { const B = LISTE[k].map((f, i) => { const b = knopf('', `${TITEL[k]} ${i + 1}`, () => this.setze(k, i)); b.style.background = f; z.append(b); return b; }); return () => B.forEach((b, i) => b.setAttribute('aria-pressed', i === this.ist(k))); }
   formen(z, k) { const L = LISTE[k], n = neu('b'), geh = (d) => () => this.setze(k, (this.ist(k) + d + L.length) % L.length); z.append(knopf('‹', `${TITEL[k]}: vorige`, geh(-1)), n, knopf('›', `${TITEL[k]}: nächste`, geh(1))); return () => { n.textContent = L[this.ist(k)]; }; }

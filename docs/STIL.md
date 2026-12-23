@@ -13,7 +13,7 @@ Grundlage sind die Bilder, die Moritz am 22.12.2026 geschickt hat, und der Style
 | `bilder/pass-nacht-feuer.jpg` | Nacht, Winter, Lager |
 | `bilder/gebiet-birken-teich.jpg` | Birken und Wasser, Geheimnisse, der hellste Moment der Reise |
 | `bilder/fjord-floss.jpg` | Wasser, Weite, Ende der Reise |
-| `bilder/vier-am-fluss.jpg`, `bilder/figuren-ausruestung.jpg` | Kleider und Ausrüstung, die man später findet. Die Personen darin gelten nicht mehr, seit Kernholz gewählt ist |
+| `bilder/vier-am-fluss.jpg`, `bilder/figuren-ausruestung.jpg` | Kleider und Ausrüstung, die man später findet. Für die Personen gilt der Abschnitt «Formen» |
 | `bilder/figuren-start.jpg` | überholt: der erste, schlichte Entwurf |
 | `bilder/idee-birken-nebel.jpg`, `idee-holzschnitt.jpg` | nicht gewählt, nur Ideen: Farben fürs Moor, harte Schatten bei Sturm |
 
@@ -88,9 +88,10 @@ Die letzte Farbe jeder Reihe ist das warme oder helle Licht und nimmt nur wenige
 - Moos liegt als eigene, dicke Schicht auf Fels und Stämmen. Farn und rote Beeren stehen in Gruppen am Wegrand.
 - Was trägt, sieht man: Kerben, Knoten und Auflagepunkte bleiben sichtbar, Seile sind dick und deutlich gedreht.
 - Figuren und Werkzeuge erkennt man schon am Umriss.
-- **Die Figur heisst Kernholz** (gewählt von Moritz am 23.12.2026 aus sieben Entwürfen): wie aus einem Stamm geschnitzt und bemalt. Klein, breit und schwer, grosse Schnittflächen, dunkle Fugen, abgewetzte helle Kanten, sichtbare Maserung. Bart und Haare sind Bretter und Scheite. Weste, Hemd mit Aufschlägen, Hose, Stiefel und ein farbiges Halstuch.
+- **Die Leute sind aus Fleisch und Blut, aber stilisiert.** Moritz macht sie mit Meshy nach eigenen Bildern (23.12.2026), die erste ist die Wanderin mit den Zöpfen. Breite, ruhige Flächen, gemalte Haut, ein klarer Umriss. Haare und Bärte sind wenige kräftige Strähnen. Kittel mit hochgekrempelten Ärmeln, Gürtel, weite Hose, Stiefel und ein farbiges Halstuch.
+- **Haut, Haar und Stoff verhalten sich im Licht wie echt, nur ruhiger:** Haut leuchtet am Rand der Schatten warm, Haar glänzt ein wenig, Augen sind feucht, Stoff bleibt matt.
 - **Aus den eigenen Augen sieht man nur die Hände, ohne Arme. Sie schweben.** Von aussen hat die Figur natürlich Arme.
-- Nicht alle sollen gleich aussehen, und niemand hässlich: Es gibt einen breiten Kopf und einen schmalen, weicheren mit grossen Augen, klarer Nase und richtigen Lippen.
+- Nicht alle sollen gleich aussehen, und niemand hässlich: Jede Person hat ihr eigenes Gesicht, ihre Frisur und ihren Körper. Farben für Haut, Haar, Kittel und Halstuch wählt man selbst.
 - Wer zieht oder trägt, lehnt sich hinein: Gewicht soll man sehen.
 
 ## Wiederkehrende Zeichen

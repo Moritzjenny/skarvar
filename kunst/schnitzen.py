@@ -523,15 +523,15 @@ def bildschirm(c):
 # ------------------------------------------------------------------ Stücke
 class Stueck:
     """Ein Teil der Figur. malen(k) → Farbe je Punkt (sRGB 0…1); k.P Ort im Stück, k.W Ort an der Figur, k.N und k.NW Normale, k.uvw, k.ao, k.grat (Nähe zu einer Kante, die vorsteht), k.kehle (Nähe zu einer Rille), k.flaeche (Nummer der Schnittfläche).
-    malen darf setzen: k.hoehe (Relief in cm) und k.roh (0…1: Hier gilt die gemalte Farbe selbst, sonst wird sie mit der Farbe der Person malgenommen).
+    malen darf setzen: k.hoehe (Relief in cm), k.glanz (0 matt … 1 nass) und k.roh (0…1: Hier gilt die gemalte Farbe selbst, sonst wird sie mit der Farbe der Person malgenommen).
     netz: gehört in dieses Netz. knochen: Name oder Funktion P → {Name: Gewicht}. platz, grund: Farbplatz und die Farbe, für die gemalt wurde. lage: (R, t) vom Stück zur Figur.
-    raum: 'figur' heisst, das Netz steht an der Figur, 'eigen' heisst, es bleibt, wo es modelliert ist (Arme, Hände). dicht: Bildpunkte je cm gegenüber normal. paar: steht auch gespiegelt da. welt: Diese Gruppe von Stücken wirft Schatten aufeinander. offen: So hell bleibt es auch ganz im Schatten, für Gelenke, die beim Beugen hervorkommen. wirft: auf diese anderen Gruppen wirft es auch Schatten"""
-    def __init__(s, name, P, T, malen, art='glatt', form=None, winkel=60, uvw=None, dicht=1.0, lage=None, rand=0.9, fase=0.35, netz='leib', knochen='huefte', platz=0, grund=None, raum='figur', paar=False, welt='', treu=1.0, schatten=True, offen=0.0, wirft=()):
+    raum: 'figur' heisst, das Netz steht an der Figur, 'eigen' heisst, es bleibt, wo es modelliert ist (Arme, Hände). dicht: Bildpunkte je cm gegenüber normal. paar: steht auch gespiegelt da. welt: Diese Gruppe von Stücken wirft Schatten aufeinander. offen: So hell bleibt es auch ganz im Schatten, für Gelenke, die beim Beugen hervorkommen. wirft: auf diese anderen Gruppen wirft es auch Schatten. weich: So stark folgt das Licht der glatten Form statt der geschnittenen Fläche (0…1)"""
+    def __init__(s, name, P, T, malen, art='glatt', form=None, winkel=60, uvw=None, dicht=1.0, lage=None, rand=0.9, fase=0.35, netz='leib', knochen='huefte', platz=0, grund=None, raum='figur', paar=False, welt='', treu=1.0, schatten=True, offen=0.0, wirft=(), weich=0.0):
         P, T = np.asarray(P, float), np.asarray(T, int)
         s.name, s.P, s.T, s.malen, s.art, s.form, s.winkel, s.dicht, s.rand, s.fase = name, P, T[np.linalg.norm(kreuz(P, T), axis=1) > 1e-7], malen, art, form, winkel, dicht, rand, fase
         s.uvw = np.zeros((len(P), 3)) if uvw is None else np.asarray(uvw, float)
         s.R, s.t = (np.eye(3), np.zeros(3)) if lage is None else (np.asarray(lage[0], float), np.asarray(lage[1], float))
-        s.netz, s.knochen, s.platz, s.grund, s.raum, s.paar, s.welt, s.schatten, s.treu, s.offen, s.wirft, s.wie = netz, knochen, platz, grund, raum, paar, welt, schatten, treu, offen, wirft, None
+        s.netz, s.knochen, s.platz, s.grund, s.raum, s.paar, s.welt, s.schatten, s.treu, s.offen, s.wirft, s.weich, s.wie = netz, knochen, platz, grund, raum, paar, welt, schatten, treu, offen, wirft, weich, None
 
     @property
     def W(s):
@@ -728,13 +728,18 @@ def _ecknormalen(P, T, winkel):
     return aus.reshape(-1, 3, 3)
 
 
-def ecknormalen(s):
-    """Normalen je Dreiecksecke: geschnitzte Flächen sind eben, alles andere ist weich, wo es nicht knickt"""
-    if s.art != 'flach':
-        return _ecknormalen(s.P, s.T, s.winkel), np.arange(len(s.T))
+def flaechennormalen(s):
+    """Je Dreieck die Normale der ebenen Fläche, zu der es gehört, und deren Nummer"""
     fl, kn = _facetten(s.P, s.T), kreuz(s.P, s.T)
-    N = einheit(np.stack([np.bincount(fl, kn[:, z]) for z in range(3)], 1))[fl]
-    return np.repeat(N[:, None], 3, 1), fl
+    return einheit(np.stack([np.bincount(fl, kn[:, z]) for z in range(3)], 1))[fl], fl
+
+
+def ecknormalen(s):
+    """Normalen je Dreiecksecke: Flächen sind eben, Haut ist überall weich (ihre Flächen stecken nur im gemalten Relief), alles andere ist weich, wo es nicht knickt"""
+    if s.art not in ('flach', 'haut'):
+        return _ecknormalen(s.P, s.T, s.winkel), np.arange(len(s.T))
+    N, fl = flaechennormalen(s)
+    return (np.repeat(N[:, None], 3, 1) if s.art == 'flach' else _ecknormalen(s.P, s.T, 181)), fl
 
 
 def _kanten(P, T, winkel=9.0, schritt=0.25):
@@ -1021,8 +1026,40 @@ def _geteilt(form, art=np.float32):
     return np.frombuffer(mmap.mmap(-1, int(np.prod(form)) * np.dtype(art).itemsize), art).reshape(form)
 
 
+def bemale(s, i, b, umwelt=None):
+    """Malt Punkte auf einem Stück. i: Dreiecke, b: baryzentrisch. Gibt k (siehe Stueck), die Farbe und die glatte Normale zurück"""
+    b = b / b.sum(1, keepdims=True)
+    k, t = K(), s.T[i]
+    k.P, k.uvw, k.n, k.stueck, k.dreieck = (s.P[t] * b[..., None]).sum(1), (s.uvw[t] * b[..., None]).sum(1), len(i), s, i
+    EN, fl = ecknormalen(s)
+    k.flaeche = fl[i]
+    N0 = einheit((EN[i] * b[..., None]).sum(1))
+    k.N = flaechennormalen(s)[0][i] if s.art == 'haut' else N0.copy()
+    k.grat, k.kehle = np.zeros(k.n), np.zeros(k.n)
+    for feld, (A, kw, M) in zip(('grat', 'kehle'), _kanten(s.P, s.T, schritt=max(0.04, 0.25 * min(s.rand, s.fase)))):      # so fein, dass man die Punkte nicht als Perlen sieht
+        if len(A):
+            d, q = cKDTree(A).query(k.P, distance_upper_bound=max(s.rand, s.fase) * 1.05)
+            ok = np.isfinite(d)
+            x = np.zeros(k.n)
+            x[ok] = np.clip(1 - d[ok] / s.rand, 0, 1) * np.clip(kw[q[ok]] / 45, 0, 1)
+            setattr(k, feld, x)
+            f = np.zeros(k.n)      # Fase: Auf der Kante schauen beide Seiten gleich
+            f[ok] = glatt(s.fase, 0, d[ok])
+            k.N[ok] += (M[q[ok]] - k.N[ok]) * f[ok][:, None]
+    if s.weich and s.form is not None:
+        w = s.weich(k.P) if callable(s.weich) else np.full(k.n, float(s.weich))
+        k.N = misch(k.N, einheit(steigung(s.form, k.P, 0.35)), w[:, None])
+        k.grat = k.grat * (1 - glatt(0.55, 1.0, w))
+    k.N = einheit(k.N)
+    k.G = N0
+    k.W, k.NW, k.GW = k.P @ s.R.T + s.t, k.N @ s.R.T, N0 @ s.R.T
+    k.ao = s.offen + (1 - s.offen) * (umwelt(k.W, k.GW) if umwelt else np.ones(k.n))
+    k.hoehe, k.roh, k.glanz = np.zeros(k.n), np.zeros(k.n), np.full(k.n, 0.5)
+    return k, np.clip(s.malen(k) if callable(s.malen) else flaeche(k.n, s.malen), 0, 1), N0
+
+
 def backe(S, umwelten, dichte, seite=512, fein=2):
-    """Alles auslegen und malen. umwelten: {Name: Umgebung}. Gibt fünf Bilder je Seite: Farbe, Normale x, Normale y, Schatten, roh. Die Normalen gelten gegenüber den Eckennormalen, im Rahmen der Abwicklung"""
+    """Alles auslegen und malen. umwelten: {Name: Umgebung}. Gibt sechs Bilder je Seite: Farbe, Normale x, Normale y, Schatten, roh, Glanz. Die Normalen gelten gegenüber den Eckennormalen, im Rahmen der Abwicklung"""
     dichte = dichte / FEIN
     alle_, S = S, [s for s in S if s.wie is None]
     zahl = lege_aus(S, dichte, seite)
@@ -1033,7 +1070,7 @@ def backe(S, umwelten, dichte, seite=512, fein=2):
     alle_uv, alle_s = np.concatenate([s.uv for s in S]) * fein, np.concatenate([s.seite for s in S])
     nr, bary = rastere(alle_uv, alle_s, zahl, n)
     sag(f'gerastert, {np.mean(nr >= 0) * 100:.0f}% bemalt')
-    F, N, H, X = _geteilt((zahl, n, n, 3)), _geteilt((zahl, n, n, 3)), _geteilt((zahl, n, n)), _geteilt((zahl, n, n, 2))
+    F, N, H, X = _geteilt((zahl, n, n, 3)), _geteilt((zahl, n, n, 3)), _geteilt((zahl, n, n)), _geteilt((zahl, n, n, 3))
     N[..., 2] = 1
     X[..., 0] = 1
     von = np.concatenate([[0], np.cumsum([len(s.T) for s in S])])
@@ -1046,30 +1083,7 @@ def backe(S, umwelten, dichte, seite=512, fein=2):
         if not len(w):
             return
         i, b = nr.reshape(-1)[w] - von[j], np.clip(bary.reshape(-1, 3)[w].astype(float), 0, 1)
-        b /= b.sum(1, keepdims=True)
-        k, t = K(), s.T[i]
-        k.P, k.uvw, k.n, k.stueck, k.dreieck = (s.P[t] * b[..., None]).sum(1), (s.uvw[t] * b[..., None]).sum(1), len(i), s, i
-        EN, fl = ecknormalen(s)
-        k.flaeche = fl[i]
-        N0 = einheit((EN[i] * b[..., None]).sum(1))
-        k.N = N0.copy()
-        k.grat, k.kehle = np.zeros(k.n), np.zeros(k.n)
-        for feld, (A, kw, M) in zip(('grat', 'kehle'), _kanten(s.P, s.T, schritt=max(0.04, 0.25 * min(s.rand, s.fase)))):      # so fein, dass man die Punkte nicht als Perlen sieht
-            if len(A):
-                d, q = cKDTree(A).query(k.P, distance_upper_bound=max(s.rand, s.fase) * 1.05)
-                ok = np.isfinite(d)
-                x = np.zeros(k.n)
-                x[ok] = np.clip(1 - d[ok] / s.rand, 0, 1) * np.clip(kw[q[ok]] / 45, 0, 1)
-                setattr(k, feld, x)
-                f = np.zeros(k.n)      # Fase: Auf der Kante schauen beide Seiten gleich
-                f[ok] = glatt(s.fase, 0, d[ok])
-                k.N[ok] += (M[q[ok]] - k.N[ok]) * f[ok][:, None]
-        k.N = einheit(k.N)
-        k.G = N0
-        k.W, k.NW, k.GW = k.P @ s.R.T + s.t, k.N @ s.R.T, N0 @ s.R.T
-        k.ao = s.offen + (1 - s.offen) * umwelten[s.welt](k.W, k.GW)
-        k.hoehe, k.roh = np.zeros(k.n), np.zeros(k.n)
-        c = np.clip(s.malen(k) if callable(s.malen) else flaeche(k.n, s.malen), 0, 1)
+        k, c, N0 = bemale(s, i, b, umwelten[s.welt])
         # Farbe gegenüber der Farbe der Person: Der Shader rechnet Bild × mix((2 × Ton)^2.2, 1, roh)
         roh = np.clip(np.broadcast_to(k.roh, (k.n,)), 0, 1)
         if s.platz:
@@ -1092,7 +1106,7 @@ def backe(S, umwelten, dichte, seite=512, fein=2):
         F.reshape(-1, 3)[w] = c
         N.reshape(-1, 3)[w] = np.stack([(a * vv - b2 * uv) / det, (b2 * uu - a * uv) / det, c2], 1)
         H.reshape(-1)[w] = np.broadcast_to(k.hoehe, (k.n,)) * s.dicht * dichte * fein      # in Bildpunkten
-        X.reshape(-1, 2)[w] = np.stack([np.clip(k.ao, 0, 1), roh], 1)
+        X.reshape(-1, 3)[w] = np.stack([np.clip(k.ao, 0, 1), roh, np.clip(np.broadcast_to(k.glanz, (k.n,)), 0, 1)], 1)
     folge = np.argsort([-(von[j + 1] - von[j]) for j in range(len(S))])
     verteilt([lambda j=j: male(j) for j in folge])
     sag('gemalt')
@@ -1107,20 +1121,20 @@ def backe(S, umwelten, dichte, seite=512, fein=2):
     for j in range(zahl):
         q = distance_transform_edt(~da[j], return_distances=False, return_indices=True)
         B = np.concatenate([F[j], einheit(N[j]), X[j]], -1)[tuple(q)]
-        B = B.reshape(seite, fein, seite, fein, 8).mean((1, 3))
+        B = B.reshape(seite, fein, seite, fein, 9).mean((1, 3))
         m = einheit(B[..., 3:6])
-        aus.append((B[..., :3], m[..., 0] * 0.5 + 0.5, -m[..., 1] * 0.5 + 0.5, B[..., 6], B[..., 7]))
+        aus.append((B[..., :3], m[..., 0] * 0.5 + 0.5, -m[..., 1] * 0.5 + 0.5, B[..., 6], B[..., 7], B[..., 8]))
     sag('gebacken')
     return aus
 
 
 def speichere(seiten, ordner, name='figur', guete=78):
-    """Je Seite ein Bild, fünf Felder untereinander"""
+    """Je Seite ein Bild, sechs Felder untereinander"""
     os.makedirs(ordner, exist_ok=True)
     summe = 0
-    for j, (f, nx, ny, a, r) in enumerate(seiten):
+    for j, (f, nx, ny, a, r, g) in enumerate(seiten):
         grau = lambda x: np.repeat(np.clip(x, 0, 1)[..., None], 3, -1)
-        B = np.concatenate([np.clip(f, 0, 1), grau(nx), grau(ny), grau(a), grau(r)])
+        B = np.concatenate([np.clip(f, 0, 1), grau(nx), grau(ny), grau(a), grau(r), grau(g)])
         p = os.path.join(ordner, f'kachel-{name}{j}.webp')
         Image.fromarray(np.round(B * 255).astype(np.uint8)).save(p, quality=guete, method=6)
         summe += os.path.getsize(p)

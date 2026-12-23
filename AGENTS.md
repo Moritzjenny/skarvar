@@ -14,7 +14,7 @@ Gebaut ist die erste Nacht als Vertical Slice, dazu Konten, Figuren und Welten. 
 | `src/gemeinsam/` | die Spielregeln. Laufen im Browser **und** auf dem Server, der Server entscheidet |
 | `src/bild/`, `src/spiel/` | was man sieht; Bedienung, Ablauf, Ton, Netz |
 | `api/` | Schnittstelle für Konten, Figuren und Welten (PHP, liegt auf dem Webserver) |
-| `kunst/` | die Werkstatt: rechnet alle Modelle und Kacheln nach `web/kunst/` |
+| `kunst/` | die Werkstatt: rechnet alle Modelle und Kacheln nach `web/kunst/`, auch die Personen, die Moritz mit Meshy macht |
 | `server/`, `betrieb/`, `.github/` | Spielserver, Einrichtung, automatisches Veröffentlichen |
 
 ```

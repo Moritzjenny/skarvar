@@ -25,7 +25,8 @@ const klinge = S.klinge = new Klingenspiel($('#bild'), bild, { sag: (t) => anzei
 addEventListener('resize', () => bild.groesse());
 /** Laden und Vorbereiten, während man schon die Figur anpasst. S.geladen: 0 … 1. Zwei Fünftel sind der Weg durchs Netz, der Rest Aufbau und Shader: Beim ersten Besuch dauern die am längsten, danach kennt sie der Rechner */
 const wachse = (k) => { S.geladen = Math.max(S.geladen, k); const p = Math.round(S.geladen * 100), L = $('#laden'); L.style.setProperty('--k', S.geladen.toFixed(3)); L.setAttribute('aria-valuenow', p); L.firstElementChild.textContent = `${['figur', 'lager'].includes(S.lager?.seite) ? 'Gleich siehst du deine Figur' : performance.now() > 5000 ? 'Beim ersten Mal wächst der Wald etwas langsamer' : 'Der Wald wächst'} … ${p} %`; };
-const ORDNER = typeof KUNST_ORDNER === 'undefined' ? '/kunst/' : KUNST_ORDNER, kunstDa = Promise.all([ladeKunst(ORDNER, (k) => wachse(k * 0.4)), ladeLeute(ORDNER)]).then(([kunst, leute]) => bild.bereite(kunst, leute, start.gel, start.z, (k) => wachse(0.4 + 0.6 * k))).then(() => { S.da = true; wachse(1); $('#laden').classList.add('da'); });
+const ORDNER = typeof KUNST_ORDNER === 'undefined' ? '/kunst/' : KUNST_ORDNER, BYTES = 3.7e6; let geholt = 0; const melde = (n) => { geholt += n; wachse(0.4 * Math.min(1, geholt / BYTES)); };      // BYTES: So gross ist der Ordner ungefähr
+const kunstDa = Promise.all([ladeKunst(ORDNER, melde), ladeLeute(ORDNER, melde)]).then(([kunst, leute]) => bild.bereite(kunst, leute, start.gel, start.z, (k) => wachse(0.4 + 0.6 * k))).then(() => { S.da = true; wachse(1); $('#laden').classList.add('da'); });
 kunstDa.catch((e) => { console.error(e); $('#laden').classList.add('da'); lager.melde('Der Wald konnte nicht geladen werden. Bitte lade die Seite neu.'); });
 
 // ---- Vor dem Spiel: das Lager. Von dort betritt man eine Welt, und dorthin kommt man zurück ----
