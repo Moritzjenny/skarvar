@@ -3,7 +3,7 @@ import { AUSWAHL, zuege } from '../bild/figur.js';
 import { FARBEN } from '../gemeinsam/daten.js';
 import { aussehen } from '../gemeinsam/figur.js';
 
-const TITEL = { gesicht: 'Person', haut: 'Haut', haar: 'Haare', kleid: 'Kittel', farbe: 'Halstuch' }, LISTE = { ...AUSWAHL, farbe: FARBEN }, ZEILEN = Object.keys(TITEL).filter((k) => LISTE[k].length > 1);      // Wo es nur eines gibt, gibt es nichts zu wählen
+const TITEL = { gesicht: 'Gesicht', haut: 'Haut', frisur: 'Frisur', haar: 'Haarfarbe', kleid: 'Kleidung', farbe: 'Akzent' }, LISTE = { ...AUSWAHL, farbe: FARBEN }, ZEILEN = Object.keys(TITEL).filter((k) => LISTE[k].length > 1);      // Wo es nur eines gibt, gibt es nichts zu wählen
 const zufall = (n) => Math.floor(Math.random() * n), neu = (tag, mehr) => Object.assign(document.createElement(tag), mehr), knopf = (text, sagt, tu) => { const b = neu('button', { type: 'button', textContent: text }); b.setAttribute('aria-label', sagt); b.addEventListener('click', tu); return b; };
 /** Einer der vier Vorschläge, damit nicht alle gleich anfangen. Ohne Nummer irgendeiner */
 export const vorschlag = (farbe = zufall(FARBEN.length)) => ({ farbe, aussehen: aussehen(zuege(farbe)) });

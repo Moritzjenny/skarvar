@@ -14,7 +14,7 @@ Keine Engine: Three.js fürs Bild, Jolt für die Physik, eigene Module für die 
 
 ## Die Werkstatt (`kunst/`)
 
-Fast alle Modelle und Kacheln sind selbst gerechnet, mit Python und Blender als Python-Paket. Nichts davon ist gekauft oder von anderen übernommen, darum darf es ins öffentliche Repo. Nur die Leute macht Moritz mit Meshy, siehe «Quellen».
+Fast alle Modelle und Kacheln sind selbst gerechnet, mit Python und Blender als Python-Paket. Nichts davon ist gekauft oder von anderen übernommen, darum darf es ins öffentliche Repo. Nur Leute und Frisuren macht Moritz mit Meshy, siehe «Quellen».
 
 ```
 python3.11 -m venv .werkstatt/venv
@@ -22,8 +22,9 @@ python3.11 -m venv .werkstatt/venv
 .werkstatt/venv/bin/python kunst/kacheln.py [name] [--schau bild.png]    Kacheln
 .werkstatt/venv/bin/python kunst/modelle.py [Anfang des Namens …]        Bäume, Felsen, Lager, Werkzeug
 .werkstatt/venv/bin/python kunst/leute.py                                die eigenen Hände und das Skelett
-.werkstatt/venv/bin/python -I kunst/meshy_licht.py x.glb x.npy 1024 48   eine Person aus Meshy: zuerst die Schatten in den Falten,
-OFFEN=x.npy .werkstatt/venv/bin/python -I kunst/meshy.py x.glb <name>    danach Netz, Knochen und Farben
+.werkstatt/venv/bin/python -I kunst/meshy_licht.py x.glb x.npy 1024 48   Person oder Frisur aus Meshy: zuerst die Schatten in den Falten,
+OFFEN=x.npy .werkstatt/venv/bin/python -I kunst/meshy.py x.glb <name>    danach die Person: Netz, Knochen und Farben,
+OFFEN=x.npy .werkstatt/venv/bin/python -I kunst/haar.py x.glb <name>     oder die Frisur: auf den Schädel passen, Farben
 node kunst/startbild.mjs                                                 Bild hinter der Startseite und Vorschau für verschickte Links
 node kunst/leute.mjs <Ordner> [Namen]                                    Leute und Hände in allen Haltungen ansehen
 node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschauen, ohne zu spielen
@@ -31,12 +32,16 @@ node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschau
 
 - **Kacheln:** je 512 × 512, Farbe, Relief und Höhe in einer Datei. Im Spiel liegen alle in zwei grossen Stapeln, darum braucht fast alles nur ein einziges Material und wirkt aus einem Guss.
 - **Reihenfolge der Kacheln:** `STOFF` in `kunst/netz.py` und `STOFFE` in `src/bild/kunst.js` müssen gleich sein. Neues nur hinten anhängen, dann `modelle.py` neu laufen lassen.
-- **Die Leute** kommen aus Meshy: eine GLB-Datei in T-Haltung mit Skelett («Smart Rig»), 3000 bis 6000 Dreiecke, ohne Animationen. `kunst/meshy.py` lässt das Netz, wie es ist, und hängt es an die Knochen aus `kunst/leute.py`: Zu
-  jedem Knochen gehört eine Matrix, die aus der T-Haltung in seinen Raum führt. So passt jede Bewegung zu jeder Person. Gespeicherte Bewegungen gibt es keine: Gehen, Tragen, Bohren und Sitzen rechnet das Spiel laufend
-  (`src/bild/figur.js`), darum liegen Füsse und Hände auch am Hang und am Balken richtig.
-- **Umfärben:** Dasselbe Skript sucht auf dem Bild heraus, was Haut, Haar, Kittel und Halstuch ist. Im Bild steht danach nur, wie hell eine Stelle gegenüber ihrer Farbe ist, die Farbe selbst vergibt erst das Spiel (`AUSWAHL`).
-- **Eine neue Person:** die zwei Befehle oben, dann ihr Name in `PERSONEN` (`src/bild/figur.js`), hinten angehängt. Sobald es zwei gibt, erscheint beim Anpassen der Figur von selbst eine Zeile dafür. Die GLB-Dateien liegen nur auf
-  dem Rechner von Moritz (`.werkstatt/meshy/`).
+- **Die Leute** kommen aus Meshy: kahl, eine GLB-Datei in T- oder A-Haltung mit Skelett («Smart Rig»), ohne Animationen. `kunst/meshy.py` hängt das Netz an die Knochen aus `kunst/leute.py`: Zu jedem Knochen gehört eine Matrix, die
+  aus der Haltung von Meshy in seinen Raum führt. So passt jede Bewegung zu jeder Person. Gespeicherte Bewegungen gibt es keine: Gehen, Tragen, Bohren und Sitzen rechnet das Spiel laufend (`src/bild/figur.js`), darum liegen Füsse und
+  Hände auch am Hang und am Balken richtig. Fehlen dem Skelett die Finger, findet das Skript sie selbst.
+- **Alle sind gleich gross.** Danach richtet sich die Höhe der Hüftgelenke. Sitzen sie bei einer Figur falsch, nimmt sie mit `VORBILD=<andere.glb>` Hüfte und Beine von einer anderen mit demselben Körper (bei 2 bis 4 ist das `mann1`).
+- **Die Frisuren** sind eigene Modelle, innen hohl wie eine Perücke. `kunst/haar.py` legt den Hohlraum auf den Schädel und speichert sie in dessen Mass. Jede kahle Person bringt ihren Schädel mit, darum passt jede Frisur auf jeden
+  Kopf. Der Zopf liegt schon in der Datei auf dem Rücken und hat drei Glieder, die im Spiel nachschwingen (`Zopf` in `src/bild/figur.js`).
+- **Umfärben:** Beide Skripte suchen auf dem Bild heraus, was Haut, Haar, Kleidung und Akzent ist (Borte, Hemd oder Schulterstück). Im Bild steht danach nur, wie hell eine Stelle gegenüber ihrer Farbe ist, die Farbe selbst vergibt
+  erst das Spiel (`AUSWAHL`).
+- **Etwas Neues dazu:** die zwei Befehle oben, dann der Name in `PERSONEN` oder `FRISUREN` (`src/bild/figur.js`), hinten angehängt. Die GLB-Dateien liegen nur auf dem Rechner von Moritz (`.werkstatt/meshy/`).
+- **Geladen wird nur, was man sieht:** am Anfang die eigene Figur mit ihrer Frisur, der Rest erst, wenn man eine Figur gestaltet oder jemand dazukommt.
 - **Die eigenen Hände** modelliert `kunst/leute.py` mit dem Werkzeug aus `kunst/schnitzen.py`: Formen als Abstandsfunktionen, daraus wenige klare Flächen, dann von Hand bemalt. Ihre Bilder heissen `kachel-figur<n>.webp` und liegen hinter
   den Kacheln im gleichen Stapel. Ändert sich ihre Zahl, `SEITEN` in `src/bild/kunst.js` anpassen. Ändern sich die Knochen, alle Personen neu rechnen. Beides prüft ein Test.
 - **Haut und Glanz** rechnet ein einziger Farbteil für Hände und Leute (`LEUTE` in `src/bild/stoff.js`): Das Licht läuft bei Haut weiter um die Rundung, Rot am weitesten, dazu Glanzpunkte von Sonne und Feuer und der gespiegelte Himmel.
@@ -111,7 +116,7 @@ Bisher fehlt auch nichts: Die eigene Werkstatt passt besser zum Stil. Braucht es
 
 ## Quellen
 
-- **Die Leute** (`web/kunst/person-*`) sind mit [Meshy](https://www.meshy.ai) erzeugt, nach Bildern von Moritz, und fürs Spiel angepasst (neue Knochen, Bild neu aufgeteilt). Im freien Tarif stehen sie unter
+- **Leute und Frisuren** (`web/kunst/person-*`, `haar-*`) sind mit [Meshy](https://www.meshy.ai) erzeugt, nach Bildern von Moritz, und fürs Spiel angepasst (neue Knochen, Bild neu aufgeteilt). Im freien Tarif stehen sie unter
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de), im bezahlten gehören sie Moritz. Meshy steht darum in jeder dieser Dateien und beim Anpassen der Figur als Quelle.
 - Schriften: Open Font License. Three.js, Jolt und ws: MIT.
 

@@ -25,14 +25,18 @@ const klinge = S.klinge = new Klingenspiel($('#bild'), bild, { sag: (t) => anzei
 addEventListener('resize', () => bild.groesse());
 /** Laden und Vorbereiten, während man schon die Figur anpasst. S.geladen: 0 … 1. Zwei Fünftel sind der Weg durchs Netz, der Rest Aufbau und Shader: Beim ersten Besuch dauern die am längsten, danach kennt sie der Rechner */
 const wachse = (k) => { S.geladen = Math.max(S.geladen, k); const p = Math.round(S.geladen * 100), L = $('#laden'); L.style.setProperty('--k', S.geladen.toFixed(3)); L.setAttribute('aria-valuenow', p); L.firstElementChild.textContent = `${['figur', 'lager'].includes(S.lager?.seite) ? 'Gleich siehst du deine Figur' : performance.now() > 5000 ? 'Beim ersten Mal wächst der Wald etwas langsamer' : 'Der Wald wächst'} … ${p} %`; };
-const ORDNER = typeof KUNST_ORDNER === 'undefined' ? '/kunst/' : KUNST_ORDNER, BYTES = 3.7e6; let geholt = 0; const melde = (n) => { geholt += n; wachse(0.4 * Math.min(1, geholt / BYTES)); };      // BYTES: So gross ist der Ordner ungefähr
-const kunstDa = Promise.all([ladeKunst(ORDNER, melde), ladeLeute(ORDNER, melde)]).then(([kunst, leute]) => bild.bereite(kunst, leute, start.gel, start.z, (k) => wachse(0.4 + 0.6 * k))).then(() => { S.da = true; wachse(1); $('#laden').classList.add('da'); });
-kunstDa.catch((e) => { console.error(e); $('#laden').classList.add('da'); lager.melde('Der Wald konnte nicht geladen werden. Bitte lade die Seite neu.'); });
+const ORDNER = typeof KUNST_ORDNER === 'undefined' ? '/kunst/' : KUNST_ORDNER, BYTES = 3.9e6; let geholt = 0; const melde = (n) => { geholt += n; wachse(0.4 * Math.min(1, geholt / BYTES)); };      // BYTES: So gross ist der Ordner ungefähr
 
 // ---- Vor dem Spiel: das Lager. Von dort betritt man eine Welt, und dorthin kommt man zurück ----
 /** Hinten am Feuer sitzen die eigenen anderen Figuren */
-const zeig = ([f, ...andere]) => { Object.assign(start.z.spieler.ich, { farbe: f.farbe, aussehen: { ...f.aussehen } }); start.setze(andere, lager?.seite === 'lager'); };
+const zeig = ([f, ...andere]) => { Object.assign(start.z.spieler.ich, { farbe: f.farbe, aussehen: { ...f.aussehen } }); start.setze(andere, lager?.seite === 'lager'); vorrat(); };
+/** Wer eine Figur gestaltet, soll beim Durchblättern nicht warten: Dann kommen alle Gesichter und Frisuren im Hintergrund */
+const vorrat = () => { if (S.da && lager?.seite === 'figur') bild.volk.alle().catch(() => {}); };
 let lager = null; lager = S.lager = new Lager({ konto, zeig, betritt, wald: WALD, schlicht: SCHLICHT }); lager.beginne(); $('#bild').addEventListener('pointermove', (e) => { if (S.lage === 'start' && e.buttons) start.z.spieler.ich.w += e.movementX * 0.011; });
+// Erst jetzt ist bekannt, wer zuerst im Bild steht. Von den Leuten kommt nur, was man gleich sieht
+const kunstDa = Promise.all([ladeKunst(ORDNER, melde), ladeLeute(ORDNER, melde, Object.values(start.z.spieler))]).then(([kunst, leute]) => bild.bereite(kunst, leute, start.gel, start.z, (k) => wachse(0.4 + 0.6 * k))).then(() => { S.da = true; wachse(1); $('#laden').classList.add('da'); vorrat(); });
+kunstDa.catch((e) => { console.error(e); $('#laden').classList.add('da'); lager.melde('Der Wald konnte nicht geladen werden. Bitte lade die Seite neu.'); });
+
 /** ich: die Figur. welt: aus dem Konto. Ohne sie spielt man nur für den Augenblick */
 async function betritt({ ich, welt = null }) {
   ton.start(); if (!S.da) { lager.melde('Gleich geht es los.'); await kunstDa; } lager.melde('Der Wald wächst …');      // Erst der Wald, dann die Welt: Sonst verginge der Tag, während man noch auf den Balken schaut

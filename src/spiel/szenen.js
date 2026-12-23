@@ -14,11 +14,11 @@ export function kulisse() {
   const z = { runde: 0, v: 1, t: 0, uhr: UHR.ende - 4, spieler: { ich: wer({ farbe: 0 }, STEHT.x, STEHT.z, STEHT.w, null) }, dinge: gel.dinge, gefaellt: {}, kerben: {}, stuecke: {}, dach: { balken: 0, aeste: 0 }, feuer: { holz: 3, zunder: 0, glut: 0, puste: 0, an: false, rest: 0, aus: true }, tor: 0, halb: { a: false, b: false }, augen: [], ende: null };
   return { gel, z, setze(figuren, brennt) { z.spieler = { ich: z.spieler.ich }; figuren.slice(0, 3).forEach((f, i) => { const [x, y] = SITZT[i]; z.spieler['am' + i] = wer(f, x, y, Math.atan2(F.x - x, F.z - y), { art: 'warten', ziel: 'feuer', seit: 0 }); }); Object.assign(z.feuer, { an: brennt, rest: brennt ? 40 : 0 }); } };
 }
-/** nah: 0 das ganze Lager, 1 die eigene Figur gross im Bild, rechts neben dem Blatt. mitte: 1 stellt sie dabei in die Mitte */
+/** nah: 0 das ganze Lager, 1 die eigene Figur gross im Bild, rechts neben dem Blatt, damit man beim Gestalten das Gesicht sieht. mitte: 1 stellt sie ganz und in die Mitte */
 export function kameraStart(kamera, gel, t, nah = 0, mitte = 0) {
   kamera.position.set(4.4 + Math.sin(t * 0.09) * 0.30, gel.hoehe(4.4, 19.2) + 1.95 + Math.sin(t * 0.13) * 0.06, 19.2); kamera.lookAt(innerWidth > 900 ? -4.6 : -2.6, 1.25 + gel.hoehe(-1, 5), 5); if (nah <= 0) return;
-  const h = gel.hoehe(STEHT.x, STEHT.z), m = glatt(0, 1, mitte), a = 0.30 + 0.13 * m, schmal = innerWidth <= 900, weit = schmal ? 3.1 : 2.35 + 0.45 * m, breit = Math.tan(kamera.fov * Math.PI / 360) * kamera.aspect * weit, links = schmal ? 0 : breit * Math.min(0.45, 496 / innerWidth) * (1 - m), s = Math.sin(a), c = Math.cos(a), k = glatt(0, 1, nah);
-  WOLLT.position.set(STEHT.x + s * weit - c * links, h + 1.42, STEHT.z + c * weit + s * links); WOLLT.lookAt(STEHT.x - c * links, h + (schmal ? 0.35 : 1.06 - 0.30 * m), STEHT.z + s * links); kamera.position.lerp(WOLLT.position, k); kamera.quaternion.slerp(WOLLT.quaternion, k);
+  const h = gel.hoehe(STEHT.x, STEHT.z), m = glatt(0, 1, mitte), a = 0.30 + 0.13 * m, schmal = innerWidth <= 900, weit = schmal ? 3.1 : 1.45 + 1.35 * m, breit = Math.tan(kamera.fov * Math.PI / 360) * kamera.aspect * weit, links = schmal ? 0 : breit * Math.min(0.45, 496 / innerWidth) * (1 - m), s = Math.sin(a), c = Math.cos(a), k = glatt(0, 1, nah);
+  WOLLT.position.set(STEHT.x + s * weit - c * links, h + (schmal ? 1.42 : 1.56 - 0.14 * m), STEHT.z + c * weit + s * links); WOLLT.lookAt(STEHT.x - c * links, h + (schmal ? 0.35 : 1.27 - 0.51 * m), STEHT.z + s * links); kamera.position.lerp(WOLLT.position, k); kamera.quaternion.slerp(WOLLT.quaternion, k);
 }
 
 // ---- Erwachen: Zeit, Ort und Blick im Zelt. Drei Lager nebeneinander: links das eigene (x = -0.76), rechts das leere (0.78), +z ist der Eingang, dort liegt auch der Kopf ----

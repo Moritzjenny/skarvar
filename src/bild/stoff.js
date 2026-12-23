@@ -203,7 +203,7 @@ export function stoff({ wind = false, weicht = false, schwindet = false, loest =
         #ifdef PERSON
           vec4 kb=texture2D(pRelief,vKachel), kc=texture2D(pFarbe,vKachel), km=texture2D(pMaske,vKachel); vec3 kr=kb.rgb; float schattig=kb.b, glatt=kc.a;      // Was Haut, Haar, Tuch und Kittel ist, steht im Bild
           diffuseColor.rgb*=kc.rgb*(max(0.,1.-dot(km,vec4(1.)))+km.x*uTon[0]+km.y*uTon[1]+km.z*uTon[2]+km.w*uTon[3]);
-          if(uLid>.02&&kb.a>.1){ float p=(1.-kb.a)*1.25, zu=smoothstep(uLid+.03,uLid-.05,p); diffuseColor.rgb=mix(diffuseColor.rgb,uTon[0]*mix(.15,.215,smoothstep(.0,.35,p)),zu)*(1.-.8*smoothstep(.17,.03,abs(p-uLid+.03))); km=mix(km,vec4(1.,0.,0.,0.),zu); kr.rg=mix(kr.rg,vec2(.5),zu); glatt=mix(glatt,.42,zu); }      // Das Lid kommt herunter: In kb.a steht, ab wann es eine Stelle deckt
+          if(uLid>.02&&kb.a>.1){ float p=(1.-kb.a)*1.25, wo=smoothstep(.66,.84,glatt), zu=wo*smoothstep(uLid+.03,uLid-.05,p); diffuseColor.rgb=mix(diffuseColor.rgb,uTon[0]*mix(.15,.215,smoothstep(.0,.35,p)),zu)*(1.-.8*wo*smoothstep(.17,.03,abs(p-uLid+.03))); km=mix(km,vec4(1.,0.,0.,0.),zu); kr.rg=mix(kr.rg,vec2(.5),zu); glatt=mix(glatt,.42,zu); }      // Das Lid kommt herunter: In kb.a steht, ab wann es eine Stelle deckt. Augen und Wimpern erkennt man daran, wie glatt sie sind
         #elif defined(BILD)
           vec4 kb=texture(kRelief,vec3(vKachel,vLage)), kc=texture(kFarbe,vec3(vKachel,vLage)); vec3 kr=kb.rgb; float schattig=kb.b, glatt=kc.a; diffuseColor.rgb*=kc.rgb*mix(max(vTon.rgb,0.),vec3(1.),kb.a);
         #else

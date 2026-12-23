@@ -14,31 +14,41 @@ const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x
 /** Bei diesem Anteil des Hiebs steckt die Axt im Holz: Hier gehören der Schlag und die Späne hin */
 export const TREFFER = 0.30;
 
-/** Die Personen: je zwei Dateien person-<name> (kunst/meshy.py), dazu wie sie in der Auswahl heissen. Neue kommen hinten an, sonst sehen gemerkte Figuren anders aus */
-export const PERSONEN = { wanderer: 'Wanderin' };
-/** Auswahl fürs Aussehen, je eine Nummer in «aussehen» (ZUEGE in src/gemeinsam/figur.js). Ohne Angabe gilt der Vorschlag zur Farbe des Halstuchs. Neues kommt hinten an. Frisur und Bart gehören fest zur Person */
+/** Die Personen: je zwei Dateien person-<name> (kunst/meshy.py), dazu wie sie in der Auswahl heissen. Alle sind gleich gross, verschieden sind Gesicht und Kleidung. Neue kommen hinten an, sonst sehen gemerkte Figuren anders aus */
+export const PERSONEN = { mann1: '1', mann2: '2', mann3: '3', mann4: '4' };
+/** Die Frisuren: je zwei Dateien haar-<name> (kunst/haar.py). Jede passt auf jeden Kopf */
+export const FRISUREN = { kurz: 'Kurz', zerzaust: 'Zerzaust', locken: 'Locken', wild: 'Wild', zopf: 'Zopf', glatze: 'Glatze' };
+/** Auswahl fürs Aussehen, je eine Nummer in «aussehen» (ZUEGE in src/gemeinsam/figur.js). Ohne Angabe gilt der Vorschlag zur eigenen Farbe. Neues kommt hinten an */
 export const AUSWAHL = {
-  gesicht: Object.values(PERSONEN),
-  haut: ['#e4b48c', '#dca083', '#d27c57', '#cb9068', '#a96c46', '#7f4d31', '#583625'],
-  haar: ['#e6dcc6', '#d9a04c', '#bd7937', '#b4551f', '#7d2b1b', '#7a4524', '#3a2519', '#23201f', '#97907f'],
-  kleid: ['#4f1711', '#33492f', '#3a4c5c', '#86703e', '#574560', '#2f3840', '#7a3d2a'],
+  gesicht: Object.values(PERSONEN), frisur: Object.values(FRISUREN),
+  haut: ['#dcae8a', '#d49a7c', '#bf8560', '#aa7350', '#946245', '#734730', '#523425'],
+  haar: ['#d8c8a4', '#b98a45', '#96602f', '#9c4a20', '#6b2a1a', '#5f3a22', '#412d22', '#221e1c', '#8d877a'],
+  kleid: ['#5a1f17', '#333b2e', '#3a4c5c', '#86703e', '#574560', '#2f3840', '#7a3d2a'],
 };
-/** Vier Vorschläge, einer je Halstuch. Der dritte ist die Wanderin, wie sie gemalt ist */
-const VORSCHLAG = [{ gesicht: 0, haut: 3, haar: 6, kleid: 2 }, { gesicht: 0, haut: 0, haar: 4, kleid: 1 }, { gesicht: 0, haut: 2, haar: 2, kleid: 0 }, { gesicht: 0, haut: 5, haar: 7, kleid: 3 }];
+/** Vier Vorschläge, einer je Farbe in FARBEN */
+const VORSCHLAG = [{ gesicht: 0, haut: 2, haar: 5, frisur: 1, kleid: 2 }, { gesicht: 1, haut: 1, haar: 3, frisur: 0, kleid: 0 }, { gesicht: 2, haut: 0, haar: 1, frisur: 4, kleid: 1 }, { gesicht: 3, haut: 4, haar: 7, frisur: 2, kleid: 3 }];
 /** Gültige Nummern, egal was hereinkommt */
 export function zuege(farbe = 0, aussehen = null) { const v = VORSCHLAG[farbe % 4] || VORSCHLAG[0], a = {}; for (const k in AUSWAHL) { const n = aussehen ? aussehen[k] ?? v[k] : v[k]; a[k] = Number.isInteger(n) && n >= 0 ? n % AUSWAHL[k].length : 0; } return a; }
 const ton = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-/** Fest, Haut, Haar, Halstuch, Kittel: die Farben zu den Farbplätzen in kunst/leute.py. Was fest ist, bleibt, wie es gemalt ist */
+/** Fest, Haut, Haar, Tuch (Borte, Hemd oder Schultern, je nach Person), Kittel: die Farben zu den Farbplätzen in kunst/leute.py. Was fest ist, bleibt, wie es gemalt ist */
 function farben(farbe, aussehen) { const a = zuege(farbe, aussehen); return [[1, 1, 1], ...[AUSWAHL.haut[a.haut], AUSWAHL.haar[a.haar], FARBEN[farbe % 4] || FARBEN[0], AUSWAHL.kleid[a.kleid]].map(ton)]; }
 
-/** Skelett und Hände (Aufbau der Datei: kunst/leute.py) und alle Personen. melde(Bytes): bei jedem Stück, das ankommt */
-export async function ladeLeute(pfad = 'kunst/', melde = () => {}) {
-  const [puffer, ...personen] = await Promise.all([hole(`${pfad}leute.bin`, melde).then(entpacke), ...Object.keys(PERSONEN).map((n) => ladePerson(`${pfad}person-${n}`, melde))]), { kopf, ab } = lies(puffer, 0x534b4c31), netze = {};
+/** Welche Dateien braucht eine Figur, die so aussieht? */
+const stuecke = (farbe, aussehen) => { const z = zuege(farbe, aussehen), f = Object.keys(FRISUREN)[z.frisur]; return [`person-${Object.keys(PERSONEN)[z.gesicht]}`, ...(f === 'glatze' ? [] : [`haar-${f}`])]; };
+/** Skelett und Hände (Aufbau der Datei: kunst/leute.py). Personen und Frisuren kommen erst, wenn jemand sie trägt. wer: { farbe, aussehen }, diese sind gleich dabei. melde(Bytes): bei jedem Stück, das ankommt */
+export async function ladeLeute(pfad = 'kunst/', melde = () => {}, wer = []) {
+  const da = {}, kommt = {}, hol = (n, m = () => {}) => kommt[n] ||= (n.startsWith('haar') ? ladeHaar : ladePerson)(`${pfad}${n}`, m).then((x) => da[n] = x, (e) => { setTimeout(() => delete kommt[n], 3000); throw e; });      // geht es schief, versucht es das Spiel nach drei Sekunden wieder
+  const [puffer] = await Promise.all([hole(`${pfad}leute.bin`, melde).then(entpacke), ...wer.flatMap((f) => stuecke(f.farbe, f.aussehen)).map((n) => hol(n, melde))]), { kopf, ab } = lies(puffer, 0x534b4c31), netze = {};
   for (const m of kopf.netze) {
     const e = m.e, nimm = felder(puffer, ab + m.o, m), P = orte(nimm(Uint16Array, e * 3, 3), m);
     netze[m.n] = { e, P, N: nimm(Int8Array, e * 3, 3), ao: nimm(Uint8Array, e), uv: nimm(Int16Array, e * 2, 2), ton: nimm(Uint8Array, e * 3, 3), kachel: nimm(Uint8Array, e), wind: nimm(Uint8Array, e), dreiecke: nimm(Uint16Array, m.i), platz: nimm(Uint8Array, e), knochen: nimm(Uint8Array, e * 4, 4), gewicht: nimm(Uint8Array, e * 4, 4) };
   }
-  return { ...kopf, netze, personen };
+  return { ...kopf, netze, da,
+    /** Ist alles da, was diese Figur braucht? Sonst kommt es jetzt */
+    bereit(farbe, aussehen) { const fehlt = stuecke(farbe, aussehen).filter((n) => !da[n]); for (const n of fehlt) hol(n).catch(() => {}); return !fehlt.length; },
+    /** Alles, was es zur Auswahl gibt, eines nach dem anderen */
+    async alle() { for (const n of [...Object.keys(PERSONEN).map((p) => `person-${p}`), ...Object.keys(FRISUREN).filter((f) => f !== 'glatze').map((f) => `haar-${f}`)]) await hol(n); },
+  };
 }
 /** Der Kopf einer Datei (JSON), und wo die Daten beginnen */
 function lies(puffer, art) { const s = new DataView(puffer), l = s.getUint32(4, true); if (s.getUint32(0, false) !== art) throw new Error('Leute: falsches Format'); return { kopf: JSON.parse(new TextDecoder().decode(new Uint8Array(puffer, 8, l))), ab: 8 + l }; }
@@ -52,6 +62,13 @@ async function ladePerson(datei, melde) {
   const P = orte(nimm(Uint16Array, e * 3, 3), K), n = nimm(Int8Array, e * 3, 3), N = new Int8Array(e * 4), uv = nimm(Uint16Array, e * 2, 2), knochen = nimm(Uint8Array, e * 4, 4), gewicht = nimm(Uint8Array, e * 4, 4), dreiecke = nimm(Uint16Array, K.i); for (let i = 0; i < e * 3; i++) N[Math.floor(i / 3) * 4 + i % 3] = n[i];
   const kopf = K.skelette.figur.findIndex((k) => k.n === 'kopf'), oben = []; for (let i = 0; i < e; i++) if ([0, 1, 2, 3].some((k) => knochen[i * 4 + k] === kopf && gewicht[i * 4 + k] > 127)) oben.push(V().fromArray(P, i * 3).multiplyScalar(gross));
   return { ...K, netz: netz(P, N, uv, true, new Uint8Array(e * 4).fill(128), new Uint8Array(e * 4), knochen, gewicht, dreiecke), bilder: await gemach(personbilder(b)), spitzen: spitzen(oben, V(...K.skelette.figur[kopf].o)), ruhe: K.ruhe.map((m) => new THREE.Matrix4().set(...m, 0, 0, 0, 1)) };
+}
+/** Eine Frisur (Aufbau der Dateien: kunst/haar.py). Ihre Ecken stehen im Raum des Schädels: Mitte im Ursprung, halbe Breite, Höhe und Tiefe je 1 */
+async function ladeHaar(datei, melde) {
+  const [puffer, b] = await Promise.all([hole(`${datei}.bin`, melde).then(entpacke), hole(`${datei}.webp`, melde).then((d) => createImageBitmap(new Blob([d]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))]), { kopf: K, ab } = lies(puffer, 0x534b4831), { e } = K, nimm = felder(puffer, ab, K);
+  const P = orte(nimm(Uint16Array, e * 3, 3), K), n = nimm(Int8Array, e * 3, 3), N = new Int8Array(e * 4), uv = nimm(Uint16Array, e * 2, 2), glied = nimm(Uint8Array, e), dreiecke = nimm(Uint16Array, K.i), knochen = new Uint8Array(e * 4), gewicht = new Uint8Array(e * 4), oben = [];
+  for (let i = 0; i < e; i++) { for (let k = 0; k < 3; k++) N[i * 4 + k] = n[i * 3 + k]; oben.push(V().fromArray(P, i * 3)); const s = glied[i] / 85, k = Math.min(2, Math.floor(s)), g = Math.round(255 * (s - k)); knochen[i * 4] = k; knochen[i * 4 + 1] = k + 1; gewicht[i * 4] = 255 - g; gewicht[i * 4 + 1] = g; }
+  return { ...K, netz: netz(P, N, uv, true, new Uint8Array(e * 4).fill(128), new Uint8Array(e * 4), knochen, gewicht, dreiecke), bilder: await gemach(personbilder(b)), spitzen: spitzen(oben, V()) };
 }
 /** Zehn Felder untereinander (male() in kunst/meshy.py) werden drei Texturen: Farbe und Glätte, Relief mit Schatten und Lid, und was Haut, Haar, Tuch und Kittel ist */
 function* personbilder(b) {
@@ -299,7 +316,7 @@ const EINS = Q();
 // ------------------------------------------------------------------ Die ganze Figur
 // Raum der Figur: Ursprung zwischen den Füssen, y nach oben, Blick nach +z, die linke Körperseite liegt bei +x. Winkel in Grad: nicken (+ nach vorn), drehen (+ nach links), neigen (+ nach rechts).
 // Jede Haltung ist eine Liste von Zielen: Hüfte, Rücken, Kopf, zwei Hände, zwei Füsse. Arme und Beine rechnen sich daraus selbst aus.
-// Die Hüftgelenke liegen bei allen auf 0,79 m, danach richtet kunst/meshy.py die Grösse. Die Wanderin ist so 1,70 m gross, ihre Schultern liegen auf 1,21 m und je 0,19 m neben der Mitte. Ihr Kittel reicht unten 0,24 m zur Seite und 0,15 m nach vorn, die Hände müssen darum herum.
+// Die Hüftgelenke liegen bei allen auf 0,79 m, danach richtet kunst/meshy.py die Grösse. Alle sind so 1,71 m gross, die Schultern liegen auf 1,26 m und je 0,19 m neben der Mitte. Der Kittel reicht unten 0,25 m zur Seite und 0,16 m nach vorn, die Hände müssen darum herum.
 const EUL = new THREE.Euler(), HALBUM = Q(0, 1, 0, 0), AUF = V(0, 1, 0);
 const grad = (n = 0, d = 0, s = 0, q = Q()) => q.setFromEuler(EUL.set(n * RAD, d * RAD, s * RAD, 'YXZ')), winkel = (w) => w - Math.PI * 2 * Math.round(w / (Math.PI * 2));
 const stufe = (x, T) => { let i = 0; while (i < T.length - 2 && x > T[i + 1][0]) i++; const [a, b] = [T[i], T[i + 1]]; return misch(a[1], b[1], klemm((x - a[0]) / (b[0] - a[0]))); };
@@ -420,16 +437,45 @@ const mischStand = (a, b, t) => t >= 1 ? b : { h: a.h.clone().lerp(b.h, t), hq: 
 const spitzen = (L, o) => [-50, -25, 0, 25, 50].flatMap((n) => [-20, 0, 20].map((s) => { const d = V(0, 1, 0).applyQuaternion(grad(n, 0, s)); return L.reduce((a, b) => (b.dot(d) > a.dot(d) ? b : a)).clone().sub(o); }));
 const fussMisch = (a, b, t) => { const p = a.p.clone().lerp(b.p, t); p.y += Math.sin(Math.PI * t) * Math.min(0.07, a.p.distanceTo(b.p) * 0.25); return { p, q: a.q.clone().slerp(b.q, t), t: misch(a.t, b.t, t), k: a.k.map((x, i) => misch(x, b.k[i], t)) }; };
 
+/** Ein Zopf aus drei Gliedern: Das oberste Gelenk sitzt am Kopf, der Rest hängt daran, schwingt nach und liegt auf dem Rücken. Gerechnet wird in der Welt, darum bleibt er beim Losrennen und Drehen von selbst zurück */
+class Zopf {
+  /** ruhe: die drei Gelenke und die Spitze, wenn man still und gerade steht (Raum der Figur) */
+  constructor(ruhe, { person, k }) {
+    this.ruhe = ruhe; this.kopf = k.kopf.o; this.brust = k.brust.o; this.umriss = person.ruecken; this.lang = [0, 1, 2].map((i) => ruhe[i].distanceTo(ruhe[i + 1])); this.richtung = [0, 1, 2].map((i) => V().copy(ruhe[i + 1]).sub(ruhe[i]).normalize());
+    this.knochen = [0, 1, 2].map(() => new THREE.Bone()); this.p = ruhe.map(() => V()); this.v = ruhe.map(() => V()); this.wurzel = V();
+  }
+  /** So weit hinten (z) muss die Mitte des Zopfs auf der Höhe y mindestens sein */
+  rand(y) { const [oben, schritt, z] = this.umriss, i = klemm((y - oben) / schritt, 0, z.length - 1.001), k = Math.floor(i); return misch(z[k], z[k + 1], i - k) - 0.030; }
+  /** G: die Gruppe der Figur, R: wo Brust und Kopf gerade sind (rumpf) */
+  schwinge(G, R, dt, neu) {
+    G.updateMatrix(); const { p, v } = this, dreh = G.quaternion, im = (q) => q.applyMatrix4(G.matrix), amKopf = (i) => im(V().copy(this.ruhe[i]).sub(this.kopf).applyQuaternion(R.q).add(R.p)), anBrust = (i) => im(V().copy(this.ruhe[i]).sub(this.brust).applyQuaternion(R.b).add(R.br)), soll = [amKopf(0), amKopf(1).lerp(anBrust(1), 0.5), anBrust(2), anBrust(3)];
+    if (neu || soll[0].distanceTo(p[0]) > 1) { for (let i = 0; i < 4; i++) { p[i].copy(soll[i]); v[i].set(0, 0, 0); } this.wurzel.copy(p[0]); }
+    const n = Math.max(1, Math.ceil(dt * 90)), h = dt / n, b = dreh.clone().multiply(R.b), zurueck = b.clone().invert(), brust = im(R.br.clone()), alt = V(), q = V(), d = V();
+    for (let s = 1; s <= n; s++) {
+      p[0].lerpVectors(this.wurzel, soll[0], s / n);
+      for (let i = 1; i < 4; i++) {
+        alt.copy(p[i]); v[i].y -= 9.8 * h; p[i].addScaledVector(v[i], h).lerp(soll[i], 1 - Math.exp(-3 * h)); let liegt = false;
+        for (let mal = 0; mal < 2; mal++) {      // Das Glied behält seine Länge, und wo der Rücken ist, kann es nicht hin
+          d.copy(p[i]).sub(p[i - 1]); p[i].copy(p[i - 1]).addScaledVector(d, this.lang[i - 1] / Math.max(1e-6, d.length())); q.copy(p[i]).sub(brust).applyQuaternion(zurueck).add(this.brust); const z = this.rand(q.y); if (q.z > z) { q.z = z; p[i].copy(q.sub(this.brust).applyQuaternion(b).add(brust)); liegt = true; }
+        }
+        v[i].copy(p[i]).sub(alt).divideScalar(h).multiplyScalar(Math.exp(-(liegt ? 9 : 2.4) * h)).clampLength(0, 7);
+      }
+    }
+    // Die Knochen: jeder dreht sich vom Kopf (oben) oder von der Brust (unten) aus so, dass er zum nächsten Gelenk zeigt
+    this.wurzel.copy(soll[0]); const hin = dreh.clone().invert(); for (let i = 0; i < 3; i++) { const K = this.knochen[i], g = R.q.clone().slerp(R.b, [0.35, 0.8, 1][i]); K.position.copy(p[i]).sub(G.position).applyQuaternion(hin); d.copy(p[i + 1]).sub(p[i]).applyQuaternion(hin).normalize(); K.quaternion.setFromUnitVectors(q.copy(this.richtung[i]).applyQuaternion(g), d).multiply(g); }
+  }
+}
+
 export class Figur {
   constructor(kunst, leute, { farbe = 0, aussehen = null } = {}) {
-    const P = this.person = leute.personen[zuege(farbe, aussehen).gesicht], alle = []; this.gruppe = new THREE.Group(); this.k = {};
+    const [P, F] = stuecke(farbe, aussehen).map((n) => leute.da[n]), alle = []; this.person = P; this.gruppe = new THREE.Group(); this.k = {};
     for (const n of P.skelette.figur) { const b = new THREE.Bone(), o = V(...n.o), e = n.e && this.k[n.e]; b.name = n.n; b.position.copy(o); if (e) { b.position.sub(e.o); e.b.add(b); } else this.gruppe.add(b); this.k[n.n] = { b, o }; alle.push(b); }
     // Die Arme mit allen Fingern hängen an den Schultern
     const arm = (seite) => { const A = new Arm(P.skelette.arm, seite), K = this.k[seite > 0 ? 'schulterR' : 'schulterL'], [x, y, z] = P.orte.gelenk; A.gelenk = V(-x * seite, y, z).sub(K.o); A.schluessel = K; A.k.oberarm.b.position.copy(A.gelenk); K.b.add(A.k.oberarm.b); A.rolle = 0; alle.push(...A.knochen); return A; };
     this.r = arm(1); this.l = arm(-1); this.skelett = new THREE.Skeleton(alle, P.ruhe); this.spitzen = P.spitzen; this.hoch = this.k.kopf.o.y + Math.max(...P.spitzen.map((s) => s.y));
     // Die Farben: Eine mittlere Stelle steht mit ½ im Bild (male() in kunst/meshy.py)
     this.stoff = stoff({ bild: true, glanz: 0.22, person: { ...P.bilder, uTon: farben(farbe, aussehen).slice(1).map((c) => V(...c.map((x) => (2 * x) ** 2.2))), uLid: 0 } }); this.schatten = schattenstoff();
-    const N = this.netz = new THREE.SkinnedMesh(P.netz, this.stoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = new THREE.Sphere(V(0, 0.85, 0), 1.7); this.gruppe.add(N); N.bind(this.skelett, new THREE.Matrix4());
+    const N = this.netz = new THREE.SkinnedMesh(P.netz, this.stoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = new THREE.Sphere(V(0, 0.85, 0), 1.7); this.gruppe.add(N); N.bind(this.skelett, new THREE.Matrix4()); if (F) this.setzeAuf(F);
     // Grundrichtungen der Beine
     const ri = (von, nach) => { const d = V().copy(this.k[nach].o).sub(this.k[von].o).normalize(); return this.rahmen(d, V(0, 0, 1)).invert(); }; this.bein = {}; for (const n of 'RL') this.bein[n] = { o: ri(`bein${n}`, `knie${n}`), u: ri(`knie${n}`, `fuss${n}`), l1: this.k[`bein${n}`].o.distanceTo(this.k[`knie${n}`].o), l2: this.k[`knie${n}`].o.distanceTo(this.k[`fuss${n}`].o) };
     // Dinge in den Händen und am Gurt. Alle sind von Anfang an da und werden nur ein- und ausgeblendet
@@ -437,6 +483,13 @@ export class Figur {
     for (const i of [1, 2, 3]) { const h = this.imGriff('axt', 'axt', 1), b = this.imGriff('axtoben', 'axtoben', -1, -1.75); dazu(`axt${i}`, `axt${i}`, this.r.k.hand.b, h.p, h.q); dazu(`gurt${i}`, `axt${i}`, this.k.huefte.b, V(-0.205, 0.105, -0.030), grad(-10, 90, 0).multiply(grad(0, 0, 8)).multiply(grad(180, 0, 0))); dazu(`bindet${i}`, `axt${i}`, this.l.k.hand.b, b.p, b.q); }
     dazu('stein', 'feuerstein', this.r.k.hand.b, STEIN.p, STEIN.q, 0.60); dazu('klinge', 'klinge1', this.l.k.hand.b, V(0.004, -0.053, -0.082), Q().setFromEuler(new THREE.Euler(0.15, 1.25, 1.35)));
     this.eigen = (farbe * 1.7 + 0.6) % 6.28; this.schritt = 0; this.v = 0; this.ph = 0; this.dir = V(0, 0, 1); this.vw = V(); this.wendet = 0; this.kopfdreh = 0; this.greift = 0; this.zeit = 0; this.versatz = V(); this.art = null; this.blend = 1; this.schwer = this.kurz = this.pustet = this.tief = this.deckv = this.flug = this.federt = 0; this.decke = this.frei = 9; this.lid = 0; this.blinz = 1.5; this.schaut = { d: 0, n: 0, bis: 0, zd: 0, zn: 0, auge: false }; this.seite = 1; this.axtda = 0;
+  }
+  /** Eine Frisur aufsetzen. Sie bekommt dieselben Farben wie die Figur und hängt am Kopf */
+  setzeAuf(F) {
+    const { schaedel: [x, y, z, a, b, c] } = this.person, o = this.k.kopf.o, auf = new THREE.Matrix4().set(a, 0, 0, x - o.x, 0, b, 0, y - o.y, 0, 0, c, z - o.z, 0, 0, 0, 1);      // vom Raum des Schädels in den des Knochens
+    this.haarstoff = stoff({ bild: true, glanz: 0.22, person: { ...F.bilder, uTon: this.stoff.userData.eigen.uTon.value, uLid: 0 } }); const N = this.haar = new THREE.SkinnedMesh(F.netz, this.haarstoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = this.netz.boundingSphere; this.gruppe.add(N);
+    const Z = this.zopf = F.gelenke && new Zopf(F.gelenke.map(([v, w]) => V(x, y + v * b, z + w * c)), this), aufsFeld = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(auf); if (Z) this.gruppe.add(...Z.knochen);
+    this.haarskelett = new THREE.Skeleton([this.k.kopf.b, ...(Z ? Z.knochen : [])], [auf, ...(Z ? Z.ruhe.slice(0, 3).map((r) => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z).multiply(aufsFeld)) : [])]); N.bind(this.haarskelett, new THREE.Matrix4()); this.spitzen = [...this.spitzen, ...F.spitzen.map((s) => s.clone().applyMatrix4(auf))]; this.hoch = o.y + Math.max(...this.spitzen.map((s) => s.y));
   }
   /** Drehung aus der Richtung eines Glieds (von oben nach unten) und der Richtung, in die sein Gelenk nach vorn zeigt */
   rahmen(d, vorn, q = Q()) { const y = V().copy(d).negate(), x = V().crossVectors(y, vorn).normalize(), z = V().crossVectors(x, y); return q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }
@@ -513,7 +566,7 @@ export class Figur {
     if (this.blend < 1) { this.blend = Math.min(1, this.blend + dt / this.weile); const b = this.blend; S = mischStand(this.von, S, art === 'liegt' ? b * b * (2 - b) : b * b * (3 - 2 * b)); }
     if (this.greift > 0) { this.greift = Math.max(0, this.greift - dt / 0.62); if (art === 'gang') S = mischStand(S, this.ducke(this.stand(FIGUR.greifen.call(this)), false), Math.min(0.999, Math.sin(Math.PI * (1 - this.greift)) ** 0.8 * (1 - 0.5 * klemm(this.v / 4)))); }
     if ((this.flug > 0.01 || this.federt > 0) && art === 'gang') S = this.sprung(S);
-    this.letzter = S; const Z = { ...this.boden(S, o.hoehe, p, art) }; this.blicke(Z, o, art, dt, hinein); this.setze(Z);
+    this.letzter = S; const Z = { ...this.boden(S, o.hoehe, p, art) }; this.blicke(Z, o, art, dt, hinein); this.setze(Z); this.zopf?.schwinge(this.gruppe, this.rumpf(Z), dt, neu);
     // Die Axt: in der Hand, bei der Arbeit am Gurt
     const amGurt = AUFGELEGT.includes(art) && !(this.blend < 0.35 && this.axtda) || !axt; this.axtda = axt && !amGurt; for (const i of [1, 2, 3]) { const D = this.dinge; if (D[`axt${i}`]) { D[`axt${i}`].visible = axt === i && !amGurt; D[`gurt${i}`].visible = axt === i && amGurt && art !== 'liegt' && art !== 'schlafen' && !this.gezeigt.bindet; D[`bindet${i}`].visible = !!this.gezeigt.bindet && i === (axt || o.klinge || 1); } } for (const n of ['stein', 'klinge']) if (this.dinge[n]) this.dinge[n].visible = !!this.gezeigt[n];
   }
@@ -560,7 +613,7 @@ export class Figur {
   /** Ort des Mundes in der Welt, für den Atem */
   mund(v = V()) { const b = this.k.kopf.b; b.updateWorldMatrix(true, false); return b.localToWorld(v.set(...this.person.orte.mund).sub(this.k.kopf.o)); }
   /** Netz und Bilder gehören der Person, die bleiben */
-  raeume() { for (const m of [this.stoff, this.schatten, this.ding, this.skelett]) m.dispose(); this.gruppe.removeFromParent(); }
+  raeume() { for (const m of [this.stoff, this.haarstoff, this.schatten, this.ding, this.skelett, this.haarskelett]) m?.dispose(); this.gruppe.removeFromParent(); }
 }
 /** Wie sich die Finger einer Person um Axt und Stein legen, wird nur einmal gerechnet */
 function griffe(P, arm) { const um = (r, o) => { const c = griffbei(r); return { c, ...griffUm(arm, c, FAUST.a, r, o) }; }; return P.griffe ||= { axt: um(0.0205, { d: [17, 52] }), axtoben: um(0.0195, { d: [17, 52] }), stein: griffUm(arm, STEIN.p, null, 0.043, { d: [10, 46], spreiz: [8, 2, -4, -10] }) }; }
