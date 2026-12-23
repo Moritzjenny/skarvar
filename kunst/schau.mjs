@@ -1,0 +1,34 @@
+// Das Schaustück bauen und Bilder davon machen, ohne Fenster.
+//   node kunst/schau.mjs <Ordner für Bilder> [Namen …]      Bilder der Blicke unten
+//   node kunst/schau.mjs <Ordner> --muster zelt tor_a …     Modelle einzeln auf einem Bogen (dreh=0.5 kipp=0.35 spalten=4)
+//   node kunst/schau.mjs --offen                             Server auf http://localhost:8140/#frei zum Herumlaufen (W A S D, Maus ziehen, Q/E Tageszeit)
+import { build } from 'esbuild';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve, dirname, extname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const W = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const BLICKE = {
+  lager: { von: [4.4, 2.0, 19.2], nach: [-2.6, 1.0, 5], uhr: 640 }, weg: { von: [2.6, 1.75, 2.5], nach: [2, 1.2, -12], uhr: 640 }, wald: { von: [-9, 1.62, -8], nach: [-22, 2.6, -16], uhr: 640 }, tor: { von: [-3.2, 1.9, -22.5], nach: [-5, 1.6, -33], uhr: 640 },
+  boden: { von: [1.8, 1.5, 0.5], nach: [3.6, 0.0, -3.5], uhr: 640 }, tag: { von: [4.4, 2.0, 19.2], nach: [-2.6, 1.0, 5], uhr: 20 }, abend: { von: [-6, 1.9, 1], nach: [4, 1.2, 9], uhr: 330 }, nacht: { von: [8.6, 1.62, 1.5], nach: [2.6, 0.9, 9.4], uhr: 520 }, tornacht: { von: [-3.2, 1.9, -22.5], nach: [-5, 1.6, -33], uhr: 560 }, tal: { von: [-5.5, 2.05, -33.9], nach: [-16.5, -5.5, -146, 1], uhr: 640, fov: 38, klar: 1 }, talweit: { von: [-5.5, 2.05, -33.9], nach: [-12, -3, -146, 1], uhr: 640, fov: 62, klar: 1 }, pass: { von: [-5.5, 1.7, -38], nach: [-7.5, 1.2, -52], uhr: 640, fov: 62 }, regen: { von: [-1.5, 1.65, 12.5], nach: [5, 1.0, 7], uhr: 385 }, bergtag: { von: [0, 14, 20], nach: [-20, 18, -60, 1], uhr: 20, fov: 60 }, zelt: { von: [-0.6, 1.5, 17.6], nach: [-4.6, 0.8, 13], uhr: 640 },
+};
+const e = await build({ entryPoints: [join(W, 'kunst/schau/schau.js')], bundle: true, write: false, format: 'esm', target: 'es2022', logLevel: 'error', external: existsSync(join(W, 'src/bild/lager.js')) ? [] : ['../../src/bild/lager.js'] });
+const JS = e.outputFiles[0].text, ART = { '.webp': 'image/webp', '.json': 'application/json', '.bin': 'application/octet-stream' };
+const server = createServer((q, a) => { const p = decodeURIComponent(q.url.split(/[?#]/)[0]); if (p === '/') { a.setHeader('content-type', 'text/html'); return a.end('<!doctype html><meta charset=utf-8><title>Schaustück</title><style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas><script type=module src=/schau.js></script>'); } if (p === '/schau.js') { a.setHeader('content-type', 'text/javascript'); return a.end(JS); }
+  const d = normalize(join(W, 'web', p)); if (!d.startsWith(join(W, 'web')) || !existsSync(d)) { a.statusCode = 404; return a.end(); } a.setHeader('content-type', ART[extname(d)] || 'text/plain'); a.end(readFileSync(d)); });
+const offen = process.argv.includes('--offen'); await new Promise((f) => server.listen(offen ? 8140 : 0, '127.0.0.1', f));
+if (offen) console.log('http://localhost:8140/#frei'); else {
+  const { chromium } = await import('playwright-core'), O = join(homedir(), 'Library/Caches/ms-playwright'), C = readdirSync(O).filter((x) => /^chromium-\d+$/.test(x)).sort().pop(), kern = [join(O, C, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'), join(O, C, 'chrome-mac/Chromium.app/Contents/MacOS/Chromium')].find(existsSync);
+  const b = await chromium.launch({ executablePath: kern, headless: true, args: ['--use-angle=metal', '--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist'] }), s = await b.newPage({ viewport: { width: 1440, height: 810 } }), ziel = process.argv[2], namen = process.argv.slice(3).filter((x) => BLICKE[x]); mkdirSync(ziel, { recursive: true });
+  s.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 1800)); }); s.on('pageerror', (x) => console.log('FEHLER', x.message));
+  const t = Date.now(); await s.goto(`http://127.0.0.1:${server.address().port}/`); await s.waitForFunction(() => window.fertig, null, { timeout: 45000 }).catch((x) => console.log(x.message)); console.log(`geladen in ${Date.now() - t} ms`, await s.evaluate(() => { const g = S.r.getContext(), i = g.getExtension('WEBGL_debug_renderer_info'); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : '?'; }));
+  if (process.argv.includes('--profil')) {
+    const B = BLICKE[process.argv[process.argv.indexOf('--profil') + 1] || 'lager']; console.log(JSON.stringify(await s.evaluate((B) => { S.blick(B.von, B.nach); S.uhr = B.uhr; const m = (n = 24) => +Math.min(S.tempo(n), S.tempo(n), S.tempo(n)).toFixed(1), e = { alles: m() }, probe = (name, an, ab) => { an(); S.bild(); e[name] = m(); ab(); S.bild(); };
+      probe('ohne Strahlen', () => { S.nach.an.strahlen = false; }, () => { S.nach.an.strahlen = true; }); const so = S.himmel.sonne; probe('ohne Schatten', () => { so.castShadow = false; S.nach.an.strahlen = false; }, () => { so.castShadow = true; S.nach.an.strahlen = true; });
+      probe('Schatten nicht neu', () => { so.shadow.autoUpdate = false; }, () => { so.shadow.autoUpdate = true; }); 
+      const W = S.wald, weg = (L) => [() => L.forEach((o) => { o.visible = false; }), () => L.forEach((o) => { o.visible = true; })]; probe('ohne Boden', ...weg([W.boden])); probe('ohne Bäume', ...weg(W.scharen.flatMap((q) => [...q.stufen, ...q.schatten]))); probe('ohne Kraut', ...weg(W.beete.flatMap((b) => (b.v ? [b.n, b.v] : [b.n])))); probe('ohne Lager', ...weg([S.L.gruppe])); probe('halbe Pixel', () => S.groesse(720, 405, 1), () => S.groesse(1440, 810, 1)); probe('Retina', () => S.groesse(1440, 810, 2), () => S.groesse(1440, 810, 1)); probe('Retina aus halbem Bild', () => { S.klein = 0.5; S.groesse(1440, 810, 2); }, () => { S.klein = 1; S.groesse(1440, 810, 1); }); return e; }, B)));
+  } else if (process.argv.includes('--muster')) { const A = process.argv.slice(process.argv.indexOf('--muster') + 1), w = (k, d) => { const x = A.find((a) => a.startsWith(k + '=')); return x ? +x.split('=')[1] : d; }, N = A.filter((a) => !a.includes('=')); await s.evaluate(([N, sp, d, k, u]) => S.muster(N, sp || undefined, d, k, u), [N, w('spalten', 0), w('dreh', 0.5), w('kipp', 0.35), w('uhr', 20)]); await s.screenshot({ path: join(ziel, `muster-${N[0]}.png`) }); }
+  else for (const n of namen.length ? namen : Object.keys(BLICKE)) { const B = BLICKE[n], i = await s.evaluate((B) => { S.blick(B.von, B.nach, B.fov); S.uhr = B.uhr; S.klar = B.klar || 0; const i = S.bild(B.uhr); S.bild(B.uhr); return { ...i, ms: S.tempo(12) }; }, B); await s.evaluate((u) => { S.still(u); }, B.uhr); await s.screenshot({ path: join(ziel, `${n}.png`) }); console.log(n, JSON.stringify(i)); }
+  await b.close(); server.close();
+}

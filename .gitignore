@@ -176,3 +176,6 @@ $RECYCLE.BIN/
 
 # === Skarvar ===
 .deploy.env
+
+# Blender als Python-Paket, nur zum Bauen der Modelle (kunst/)
+.werkstatt/

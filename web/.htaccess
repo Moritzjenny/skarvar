@@ -1,0 +1,27 @@
+# Wird beim Bauen nach build/web kopiert und mit hochgeladen (Apache).
+AddType application/wasm .wasm
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/wasm image/svg+xml
+</IfModule>
+
+# Dateien mit Fingerabdruck im Namen ändern sich nie: ein Jahr behalten. Die Seite selbst immer frisch holen.
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+  <FilesMatch "-[0-9A-Za-z]{8,10}\.(js|css|wasm)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Eine Adresse für alle: Der Spielserver nimmt nur Verbindungen von https://skarvar.com an, von www aus käme niemand hinein
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\. [NC]
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://skarvar.com%{REQUEST_URI} [L,R=301]
+
+# Nur HTTPS
+RewriteCond %{HTTPS} !=on
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]

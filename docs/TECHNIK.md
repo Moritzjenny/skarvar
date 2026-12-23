@@ -1,25 +1,76 @@
 # Skarvar: Technik und Werkzeuge
 
-Stand 22.12.2026. Vorschläge, noch nichts gebaut.
+Stand 23.12.2026. Gebaut ist die erste Nacht. Konten sind noch ein Vorschlag, siehe unten.
 
-## Geht das ohne Engine?
+## Aufbau
 
-Ja. Vorgesehen sind Three.js fürs Bild, Jolt für die Physik, eigene Module für die Regeln, Node auf dem Server. Der Aufbau folgt Muncler:
-Die Spielregeln liegen in einem Ordner, der im Browser **und** auf dem Server läuft. So spielt man zu zweit
-über den Server und kann zum Testen trotzdem alles ohne Server im Browser laufen lassen.
+Keine Engine: Three.js fürs Bild, Jolt für die Physik, eigene Module für die Regeln, Node auf dem Server.
 
-## Wie eine kleine Datei eine grosse Landschaft wird
+- **Regeln** (`src/gemeinsam/`) laufen im Browser und auf dem Server. Der Server entscheidet, der Browser zeigt damit nur schon, was gleich passiert.
+  Ohne Server (allein, oder wenn er nicht antwortet) rechnet derselbe Code die Runde im Browser.
+- **Der Wald** entsteht auf allen Geräten aus derselben Zahl. Übers Netz gehen nur Personen und Veränderungen.
+- **Gehen und Springen** rechnet jeder Browser für die eigene Figur (`src/spiel/steuerung.js`). Worauf man springen kann, steht in `gelaende.js`: Was in `hart` eine Höhe `h` hat, ist vom Boden aus eine Wand und mit einem Sprung eine Stufe. Ohne `h` bleibt es zu.
+- **Browser und Server müssen dieselbe Fassung der Regeln haben.** Beim Verbinden vergleichen sie einen Fingerabdruck davon. Passt er nicht, bittet das Spiel ums Neuladen.
+
+## Die Werkstatt (`kunst/`)
+
+Alle Modelle und Kacheln sind selbst gerechnet, mit Python und Blender als Python-Paket. Nichts davon ist gekauft oder von anderen übernommen, darum darf alles ins öffentliche Repo.
+
+```
+python3.11 -m venv .werkstatt/venv
+.werkstatt/venv/bin/pip install --extra-index-url https://download.blender.org/pypi/ 'bpy==5.0.1' 'numpy==1.26.4' pillow scipy
+.werkstatt/venv/bin/python kunst/kacheln.py [name] [--schau bild.png]    Kacheln
+.werkstatt/venv/bin/python kunst/modelle.py [Anfang des Namens …]        Bäume, Felsen, Lager, Werkzeug
+.werkstatt/venv/bin/python kunst/leute.py                                Hände und Leute
+node kunst/startbild.mjs                                                 Bild hinter der Startseite und Vorschau für verschickte Links
+node kunst/leute.mjs <Ordner> [Namen]                                    Leute und Hände in allen Haltungen ansehen
+node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschauen, ohne zu spielen
+```
+
+- **Kacheln:** je 512 × 512, Farbe, Relief und Höhe in einer Datei. Im Spiel liegen alle in zwei grossen Stapeln, darum braucht fast alles nur ein einziges Material und wirkt aus einem Guss.
+- **Reihenfolge der Kacheln:** `STOFF` in `kunst/netz.py` und `STOFFE` in `src/bild/kunst.js` müssen gleich sein. Neues nur hinten anhängen, dann `modelle.py` neu laufen lassen.
+- **Die Leute:** eine Figur mit Skelett, geschnitzt in `kunst/leute.py` mit dem Werkzeug aus `kunst/schnitzen.py`: Formen als Abstandsfunktionen, dann Schnittflächen, dann von Hand bemalt. Jeder Knochen trägt seine
+  eigenen Klötze mit runden Enden, wie bei einer Gliederpuppe. Köpfe, Gesichter, Frisuren und Bärte sind eigene Teile, was zusammengehört, steht in `NETZ` in `src/bild/figur.js`. Farben vergibt erst das Spiel (`AUSWAHL`, daraus baut
+  sich auch die Startseite). Neue Ausrüstung kommt so als weiteres Teil dazu. Gespeicherte Bewegungen gibt es keine: Gehen, Tragen, Bohren und Sitzen rechnet das Spiel laufend,
+  darum liegen Füsse und Hände auch am Hang und am Balken richtig.
+- **Ihre Bilder** heissen `kachel-figur<n>.webp` und liegen hinter den Kacheln im gleichen Stapel. Ändert sich ihre Zahl, `SEITEN` in `src/bild/kunst.js` anpassen (ein Test prüft das).
+- **Das Ergebnis** (`web/kunst/`) gehört ins Repo, denn beim Veröffentlichen gibt es kein Blender.
+
+## Warum es flüssig läuft
 
 | Trick | Wirkung |
 |---|---|
-| Gelände aus einem Startwert rechnen, Stück für Stück, in einem eigenen Thread | die Landschaft selbst muss nicht heruntergeladen werden |
-| Wenige Bäume und Felsen, tausendfach verwendet, gedreht und skaliert | kleiner Download, wenige Zeichenaufrufe |
-| Täler, Felswände, dichter Wald, Nebel | man sieht nie weit genug, um den Rand zu bemerken |
-| Ferne Berge als einfache Silhouetten | Weite, die fast nichts kostet |
-| Wenige gemeinsame Texturen (256 bis 512 px) mit Normalmap | klein, und alles wirkt aus einem Guss |
-| Das nächste Gebiet laden, während man am Hindernis baut | keine Ladebildschirme |
+| Wenige Bäume und Felsen, tausendfach verwendet, gedreht und gefärbt | kleiner Download, wenige Zeichenaufrufe |
+| Drei Fassungen je Baum. Schatten wirft immer eine einfachere | weniger Dreiecke, ohne dass man es sieht |
+| Nur zeichnen, was im Blick ist. Kleines Kraut schwindet in der Ferne in den Boden | dasselbe |
+| Die Szene darf kleiner gerechnet werden als das Bild. Jedes Bild ist um einen Bruchteil verschoben, zusammen ergeben sie glatte Kanten und feine Einzelheiten | die Grafikkarte rechnet bis zu viermal weniger Bildpunkte |
+| Kommt der Rechner nicht nach, geht die Schärfe der Szene stufenweise zurück. Alle paar Sekunden probiert das Spiel wieder eine Stufe mehr (`src/bild/guete.js`) | flüssig auch auf schwächeren Geräten, und nach einer Lastspitze wieder scharf |
+| Schatten mit drei Abfragen und wechselndem Muster statt mit vielen. Sonne und Feuer malen ihre abwechselnd, jedes in jedem zweiten Bild | weich, und nur die halbe Arbeit |
+| Der Boden liest nur die Kacheln, die an einer Stelle auch oben liegen. Nebel rechnen die Ecken statt die Bildpunkte, ferne Bäume haben kein Relief | der einzelne Bildpunkt kostet einen Viertel |
+| Der Boden kommt nach Bäumen und Kraut dran | was verdeckt ist, wird nicht gemalt |
+| Aus der Nähe legt sich dieselbe Kachel nochmals fein darüber | scharf vor den Augen, ohne grössere Bilder |
+| Täler, dichter Wald und Nebel. Ferne Berge sind ein einziges grobes Netz | Weite, die fast nichts kostet |
+| Alle Shader übersetzt der Grafiktreiber gleichzeitig und nebenher, während man auf der Startseite den Namen eintippt | die Seite steht nie still, und nichts stockt beim ersten Feuer |
 
-Zielwerte: Menü unter 1 MB, erstes Gebiet unter 10 MB, 60 Bilder pro Sekunde auf einem gewöhnlichen Laptop. Das sind Ziele, keine Messwerte.
+Zielwerte: 60 Bilder pro Sekunde auf einem gewöhnlichen Laptop, Startseite unter 420 KB, Kunst der ersten Nacht unter 5 MB. `npm run probe -- tempo` misst nach.
+
+Gemessen am 23.12.2026 auf einem M4, nachts mit vier Leuten am Feuer und in voller Schärfe: 9 ms je Bild bei 1920 × 1080, 13 ms auf Retina mit 3,8 Millionen Bildpunkten, mehr
+rechnet das Spiel nie (60 Bilder pro Sekunde erlauben 16,7 ms). Vor dem Aufräumen waren es 17 ms, und auf Retina 61, damals noch mit 5,2 Millionen.
+
+- **Seltenes gehört nicht in den gemeinsamen Shader.** Der Glanz für Feuerstein stand in allen Materialien und kostete überall mit, obwohl ihn nur ein paar Steine brauchen (`glas` in `src/bild/stoff.js`).
+- **Erst die Grösse anpassen, dann zeichnen.** Eine neue Grösse leert die Leinwand. Umgekehrt blitzt bei jedem Wechsel der Hintergrund auf (die Probe prüft das).
+
+### Der allererste Besuch
+
+Einen Shader, den er noch nie gesehen hat, übersetzt der Grafiktreiber bis zu einer Sekunde lang, danach merkt er ihn sich. Zuerst standen darum beim ersten Besuch Name, Knöpfe und Bild still, bis alle fertig waren:
+auf einem MacBook, das nebenbei gut beschäftigt war, 22 und 28 Sekunden lang. Jetzt lässt sich der Name sofort eintippen, nichts steht länger als 0,2 Sekunden still, und der Wald ist nach 3 bis 19 Sekunden da (gleiche Last).
+
+- **`src/bild/anwaermen.js`** zeichnet ein Bild, in dem alles vorkommt, zuerst nur trocken. Dann stösst es alle Shader auf einmal an und malt erst, wenn sie bereit sind, in kleinen Portionen.
+  Jede Portion braucht einen ganzen Durchgang. Gezählt wird darum nur, was die neuen Dinge dazu kosten, sonst werden die Portionen auf einem beschäftigten Rechner immer kleiner und das Laden nimmt kein Ende.
+  Im Hintergrund-Tab wartet niemand auf ein flüssiges Bild, dort geht alles auf einmal. Der Ladebalken auf der Startseite zeigt den Fortschritt. Die eigene Runde beginnt erst, wenn der Wald da ist, sonst verginge der Tag beim Warten.
+- **Alles Neue, das man sehen kann, gehört in `probezustand()`** (`src/spiel/bild.js`). Sonst fehlt sein Shader beim Vorwärmen, und das Spiel stockt, wenn es zum ersten Mal auftaucht. Jeder Teil der
+  Probe prüft, dass beim Spielen kein Shader dazukommt, und `npm run probe -- kalt` spielt den ersten Besuch nach.
+- **Wenige verschiedene Fassungen.** Was sich nur in Zahlen unterscheidet, ist ein Uniform und kein eigener Text: Gleiche Fragment-Teile erkennt der Treiber wieder und übersetzt sie fast gratis.
 
 ## Jolt
 
@@ -27,15 +78,18 @@ Paket `jolt-physics` 1.1.2 (MIT), gemessen am 22.12.2026: Physik samt Anbindung 
 Skarvar braucht: Figurensteuerung (`CharacterVirtual`), Abstände (`DistanceConstraint`, für Seile), Umlenkrollen (`PulleyConstraint`), Bewegung entlang
 einer Bahn (`PathConstraint`, für die Seilbahn), weiche Körper und Gelände als Höhenfeld. Three.js hat eine fertige Anbindung (`JoltPhysics.js`).
 
-Zu beachten: Speicher muss man bei Jolt von Hand freigeben. Wie gut sich Seile anfühlen, zeigt erst der Prototyp.
+Zu beachten: Speicher muss man bei Jolt von Hand freigeben. In der ersten Nacht fallen damit die Bäume.
+
+Gemessen am 22.12.2026 mit den Regeln der ersten Nacht: Ein gemeinsames Jolt hat fest 134 MB und reicht nur für **sechs Runden**. Darum bekommt auf dem Server **jede Runde ihr eigenes Jolt**
+(rund 9 MB). Zwanzig Runden zu zweit, in denen gerade nichts fällt, brauchen so auf dem Mac je 0,06 % eines Kerns und je Person rund 3 KB pro Sekunde.
 
 ## Werkzeuge
 
 ### Sculta: eingerichtet
 
 [Sculta](https://github.com/wrong-nebula/sculta) steht in `.mcp.json`, auf Version 0.4.7 festgenagelt, und darf nur in diesen Ordner schreiben. **Es ist nicht Blender,** sondern ein
-eigenes kleines Modellierprogramm für Agenten. Gut für harte, geschnitzte Formen: Werkzeuge, Kisten, Rollen, Balken. Wenig geeignet für Bäume, Figuren und
-das Backen von Normalmaps. Dafür nehmen wir Blender über Python (`bpy`), wie in der Werkstatt von Muncler.
+eigenes kleines Modellierprogramm für Agenten. Gut für harte, geschnitzte Formen: Werkzeuge, Kisten, Rollen, Balken. Bisher macht alles die eigene Werkstatt, weil dort Modell, Kachel und
+Licht aus derselben Rechnung kommen.
 
 ### Game Studios: eingerichtet
 
@@ -43,17 +97,33 @@ das Backen von Normalmaps. Dafür nehmen wir Blender über Python (`bpy`), wie i
 Code **in diesem Ordner** startet. Zuerst nützlich: `/brainstorm`, `/art-bible`, `/prototype`. Die Hooks laufen lokal; einer fragt einmal am Tag bei GitHub nach
 einer neuen Version (aus mit `updates.check: false` in `project.yaml`). Weggelassen sind die Selbsttests des Pakets und die Nachschlagewerke für Godot, Unity und Unreal.
 
-### Fab und Megascans: noch nicht eingerichtet
+### Fab und Megascans: nicht gebraucht
 
-- Megascans ist laut [Digital Production](https://digitalproduction.com/2026/11/13/quixel-megascans-free-again/) seit November 2026 wieder gratis, unter der Fab Standard License.
-- Laut der [Kurzfassung der Lizenz](https://www.fab.com/eula) darf man die Dateien verändern und im fertigen Spiel ausliefern, aber nicht einzeln weitergeben. Teilen mit
-  Mitarbeitenden nennt sie «via a private repository». **Dieses Repo ist öffentlich, also gehören keine Megascans-Dateien hinein.**
-- Nicht geklärt: der volle Vertragstext, ob ein Browserspiel (Dateien lassen sich herausziehen) als Weitergabe zählt, und ob Fab das Herunterladen durch einen Agenten erlaubt.
-- Das Werkzeug [fab-megascans-mcp](https://github.com/GuangminJu/fab-megascans-mcp) ist vom 7.12.2026, hatte 2 Sterne und übernimmt die Anmeldung bei Fab aus dem Browser.
-
-**Vorschlag:** Texturen und Scans zuerst von [Poly Haven](https://polyhaven.com) und [ambientCG](https://ambientcg.com) nehmen (CC0, frei auch in öffentlichen Repos, ohne Konto) und für unseren
-Stil vereinfachen. Megascans nur, wenn dort etwas fehlt.
+Megascans-Dateien darf man laut der [Kurzfassung der Lizenz](https://www.fab.com/eula) nur «via a private repository» teilen. **Dieses Repo ist öffentlich,** darum kommt nichts davon hinein.
+Bisher fehlt auch nichts: Die eigene Werkstatt passt besser zum Stil. Braucht es später doch Fotos als Grundlage, dann von [Poly Haven](https://polyhaven.com) oder [ambientCG](https://ambientcg.com) (CC0).
 
 ## Wo es läuft
 
-Webseite auf Hostpoint unter skarvar.com. Der Mehrspieler-Server käme später auf den VPS, auf dem schon Muncler läuft. Zugangsdaten gehören nie ins Repo.
+Webseite auf Hostpoint unter skarvar.com, Spielserver (Node, Caddy davor) unter play.skarvar.com auf dem VPS, auf dem schon Muncler läuft.
+
+**Jeder Push auf `main` geht automatisch live** (Wunsch von Moritz, 22.12.2026), siehe `.github/workflows/deploy.yml`: Regeln prüfen, im Browser anspielen und bauen, dann Spielserver, dann Webseite, dann
+von aussen nachsehen. Scheitert etwas davor, bleibt die alte Fassung online. Antwortet der neue Spielserver nicht, startet wieder der alte.
+
+- **Der Schlüssel bei GitHub kann wenig:** Auf beiden Servern startet er nur je ein Skript, das eine neue Fassung von Skarvar annimmt (`betrieb/*-annehmen.sh`). Im selben Webkonto liegt Symptoms.
+- **Die Probe im Browser** (`test/browser/`) spielt die Nacht mit echten Tasten durch. Bei GitHub hat jeder Teil einen eigenen Rechner, ohne Grafikkarte. Geht einer schief, hängen die Bilder
+  davon am Lauf. Am eigenen Rechner laufen höchstens drei Teile zugleich.
+- **Ein neuer Spielserver trennt laufende Runden.** Ist er unverändert (nur Texte oder Bilder neu), läuft er weiter.
+- **Eingerichtet am 22.12.2026** mit `betrieb/einrichten.sh` (nochmals ausführen schadet nicht, z. B. nach einer Änderung in `betrieb/`). Munclers Caddyfile liest dafür `/etc/caddy/seiten/*.caddy` ein.
+- **Platz auf dem Server:** Skarvar darf 350 MB brauchen. Gemessen: leer 29 MB, 24 Runden zu zweit 213 MB und rund 3 % des einen Kerns. Darum höchstens 24 Runden gleichzeitig.
+- **Später:** ein Zweig `dev` mit dev.skarvar.com zum Ausprobieren.
+
+Zugangsdaten und Adressen von Konten gehören nie ins Repo.
+
+## Konten und Spielstand (Vorschlag, noch nicht gebaut)
+
+- **Eigene Datenbank** (MariaDB) bei Hostpoint, getrennt von Symptoms, denn dort liegen Gesundheitsdaten.
+- **Konto:** PHP-Schnittstelle unter skarvar.com/api nach dem Muster von Symptoms (Registrieren mit Bestätigungsmail, Anmelden, Passwort vergessen, Limits gegen Raten).
+- **Spielstand:** Nur der Spielserver darf ihn schreiben, sonst könnte sich jeder Browser selbst Ausrüstung geben. Der Browser holt nach dem Anmelden eine kurz gültige Eintrittskarte und zeigt sie dem
+  Spielserver. Dieser lädt und speichert die Figur über die Schnittstelle, mit einem geheimen Schlüssel, der nur auf den beiden Servern liegt. Darum läuft mit Konto auch eine Runde allein über den Spielserver.
+- **Getrennt gespeichert:** die Figur (Name, Aussehen, Ausrüstung, Können) gehört dem Konto, der Stand der Welt gehört zur Runde.
+- **Ohne Konto** kann man die erste Nacht als Gast spielen und sich danach registrieren.

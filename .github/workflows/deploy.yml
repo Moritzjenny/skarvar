@@ -1,0 +1,100 @@
+# Jeder Push auf main: prüfen, bauen, im Browser anspielen, live stellen, von aussen prüfen.
+# Secrets:   DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS     Variables: DEPLOY_HOST, DEPLOY_USER (Webserver)
+# Der Schlüssel kann auf beiden Servern nur genau eines: eine neue Fassung von Skarvar abgeben (betrieb/*-annehmen.sh).
+# Er liegt nur im letzten Auftrag, und dort läuft kein fremdes Paket aus npm.
+name: Live stellen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: live
+jobs:
+  pruefen:
+    name: Regeln und Server prüfen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+
+  # Ohne Grafikkarte rechnet der Prozessor das Bild. Darum hat jeder Teil einen eigenen Rechner
+  probe:
+    name: Im Browser anspielen (${{ matrix.teil }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [kalt, bilder, bilder2, allein, allein2, feuerzuerst, zuzweit, 'ohneserver,ton', tempo]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run probe -- ${{ matrix.teil }}
+      - name: Bilder davon, wenn etwas schiefgeht
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'bilder-${{ strategy.job-index }}', path: /tmp/skarvar-probe, retention-days: 7, if-no-files-found: ignore }
+
+  bauen:
+    name: Bauen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: Packen
+        run: |
+          test -s build/web/index.html
+          test -s build/server/skarvar-server.mjs
+          mkdir paket
+          tar -czf paket/web.tgz -C build/web .
+          cp build/server/skarvar-server.mjs paket/server.mjs
+          sed -nE "s/^export const VERSION = '([^']+)'.*/\1/p" src/gemeinsam/daten.js > paket/version
+          test -s paket/version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: paket, path: paket, retention-days: 7, if-no-files-found: error }
+
+  hochladen:
+    name: Live stellen
+    needs: [pruefen, probe, bauen]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: paket, path: paket }
+      - name: Schlüssel bereitlegen
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$KEY" && test -n "$KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/live)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      # Zuerst der Spielserver, dann die Seite: So trifft eine neue Seite nie auf einen alten Server
+      - name: Spielserver
+        run: |
+          { sha256sum < paket/server.mjs | cut -c1-64; cat paket/server.mjs; } |
+            ssh -i ~/.ssh/live -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes skarvar@play.skarvar.com
+      - name: Webseite
+        env:
+          ZIEL: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+        run: ssh -i ~/.ssh/live -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$ZIEL" < paket/web.tgz
+      - name: Von aussen prüfen
+        run: |
+          curl -fsS --retry 5 --retry-all-errors https://play.skarvar.com/welt/gesund | tee gesund
+          grep -qxF "ok $(cat paket/version)" gesund
+          mkdir web && tar -xzf paket/web.tgz -C web
+          curl -fsS --retry 5 --retry-all-errors https://skarvar.com/ | cmp - web/index.html

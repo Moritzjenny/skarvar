@@ -1,0 +1,25 @@
+# Spielserver von Skarvar (liegt auf dem Server unter /etc/systemd/system/skarvar.service). Auf derselben Maschine läuft Muncler:
+# Darum hat Skarvar eine feste Obergrenze beim Speicher und bei wenig Rechenzeit den Nachrang.
+[Unit]
+Description=Skarvar, Spielserver
+After=network.target
+ConditionPathExists=/opt/skarvar/stand/skarvar-server.mjs
+
+[Service]
+DynamicUser=true
+Environment=NODE_ENV=production
+Environment=SKARVAR_PORT=9120
+ExecStart=/usr/bin/node /opt/skarvar/stand/skarvar-server.mjs
+Restart=always
+RestartSec=2
+TimeoutStopSec=8
+MemoryMax=350M
+CPUWeight=50
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+InaccessiblePaths=-/opt/muncler
+
+[Install]
+WantedBy=multi-user.target

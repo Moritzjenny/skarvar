@@ -1,0 +1,25 @@
+{
+  "name": "skarvar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Skarvar: nordisches Koop-Survival im Browser.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/bau.mjs",
+    "test": "node --test test/*.test.mjs",
+    "probe": "node test/browser/probe.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "jolt-physics": "1.1.2",
+    "three": "0.188.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.57.0"
+  }
+}

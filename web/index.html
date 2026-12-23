@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skarvar</title>
+<meta name="description" content="Nordisches Survival im Browser, allein oder zusammen. Du erwachst in einem Zelt, hast nichts, und musst nach Hause.">
+<meta name="theme-color" content="#24282b">
+<meta property="og:title" content="Skarvar">
+<meta property="og:description" content="Du erwachst in einem Zelt, hast nichts, und musst nach Hause. Allein oder zusammen, direkt im Browser.">
+<meta property="og:image" content="https://skarvar.com/vorschau.jpg">
+<meta property="og:url" content="https://skarvar.com/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/spiel.css">
+</head>
+<body>
+<canvas id="bild"></canvas>
+<div id="schwarz"></div>
+<main id="start">
+  <h1 aria-label="Skarvar"><svg viewBox="-2 -2 92 20" aria-hidden="true"><path d="M9 1H3L1 4.4 3 7.4 7 8.6 9 11.6 7 15H1M14 0v16M22 0l-7.6 8.4L22 16M26.5 16 31 0l4.5 16M28.2 10.8h5.600M40 16V0h6l2 3.7L46 8h-6M44 8l4 8M52.5 0 57 16l4.5-16M66 16l4.5-16L75 16M67.7 10.8h5.600M79.5 16V0h6l2 3.7-2 4.300h-6M83.5 8l4 8"/></svg></h1>
+  <p class="satz">Ein Zelt, das nicht dir gehört. Eine halbe Scheibe in der Hand. Und irgendwo ein Zuhause.</p>
+  <p class="ohnemaus">Zum Spielen brauchst du Tastatur und Maus. Am Handy geht es noch nicht.</p>
+  <form id="anfang">
+    <label>Dein Name<input id="name" maxlength="14" autocomplete="nickname" placeholder="Namenlos"></label>
+    <button id="spielen" type="submit">Spielen</button>
+    <div class="mit"><label>Code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label><button id="mitspielen" type="button">Mitspielen</button></div>
+  </form>
+  <button id="anpassen" type="button">Deine Figur anpassen</button>
+  <section id="figur" hidden><h2>Deine Figur</h2><div id="zuege"></div><div class="reihe"><button id="wuerfel" type="button">Zufällig</button><button id="fertig" type="button">Fertig</button></div></section>
+  <div id="lage"><p id="meldung" role="status"></p><div id="laden" role="progressbar" aria-label="Der Wald wächst" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Der Wald wächst …</span><i></i></div></div>
+  <p class="klein">Allein geht alles. Zu zweit geht es leichter: Gib den Code weiter, dazukommen kann man jederzeit.</p>
+</main>
+<section id="hud" hidden>
+  <i id="mitte"></i>
+  <div id="ziel"><b></b><p></p><span id="uhrzeit"></span></div>
+  <div id="runde"><button id="teilen" title="Link kopieren"></button><ul id="leute"></ul></div>
+  <div id="ich"><svg id="waerme" viewBox="0 0 40 48"><path class="grund" d="M20 2 33 20 36 32 28 45H12L4 32 9 19 14 24Z"/><path class="glut" d="M20 2 33 20 36 32 28 45H12L4 32 9 19 14 24Z"/></svg><ul id="tasche"></ul></div>
+  <div id="hinweis"><kbd>E</kbd><span></span><i></i></div>
+  <div id="extra"></div>
+  <div id="rufe"></div>
+  <div id="namen"></div>
+  <p id="tasten"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> gehen <kbd>Umschalt</kbd> rennen <kbd>Leertaste</kbd> springen <kbd>E</kbd> handeln. Klicken und die Maus bewegen: umschauen <kbd>Esc</kbd> Pause</p>
+</section>
+<section id="pause" hidden><div><h2>Kurz durchatmen</h2><p id="pausentext"></p>
+  <dl><dt>W A S D</dt><dd>gehen, mit Umschalt rennen</dd><dt>Maus</dt><dd>umschauen. Klick ins Bild, falls sie frei ist</dd><dt>E</dt><dd>handeln. Gedrückt halten, was länger dauert</dd><dt>A und D</dt><dd>beim Feuerbohren im Wechsel</dd><dt>Leertaste</dt><dd>springen, beim Feuermachen pusten</dd><dt>M</dt><dd>Ton an und aus</dd></dl>
+  <div class="reihe"><button id="weiter" type="button">Weiter</button><button id="tonknopf" type="button">Ton aus</button><button id="raus" type="button">Runde verlassen</button></div></div></section>
+<section id="text"><p></p></section>
+<section id="ende" hidden><h2>Die erste Nacht ist überstanden</h2><p></p><div class="reihe"><button id="nochmal" type="button">Nochmals erwachen</button><button id="heim" type="button">Zur Startseite</button></div></section>
+<noscript>Skarvar braucht JavaScript.</noscript>
+<script type="module" src="/spiel.js"></script>
+</body>
+</html>

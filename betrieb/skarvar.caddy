@@ -1,0 +1,10 @@
+# Liegt auf dem Spielserver unter /etc/caddy/seiten/skarvar.caddy. Das Caddyfile von Muncler liest diesen Ordner mit ein.
+play.skarvar.com {
+	@welt path /welt /welt/*
+	handle @welt {
+		reverse_proxy localhost:9120
+	}
+	handle {
+		respond "Hier ist nur Wald. Der Weg beginnt auf https://skarvar.com" 404
+	}
+}
