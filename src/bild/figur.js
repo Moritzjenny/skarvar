@@ -1,5 +1,5 @@
 // Die Leute. Aus den eigenen Augen sieht man nur die Hände (Haende), sie schweben. Von aussen sieht man die ganze Figur (Figur).
-// Die eigenen Hände und das Skelett kommen aus kunst/leute.py, die Personen aus Meshy: kunst/meshy.py hängt ihr Netz an dieselben Knochen. Alle Bewegungen sind gerechnet, darum passt jede zu jeder Person.
+// Die Personen kommen aus Meshy: kunst/meshy.py hängt ihr Netz an die Knochen aus kunst/skelett.json. Die eigenen Hände sind einer davon nachgezogen (kunst/hand.py). Alle Bewegungen sind gerechnet, darum passt jede zu jeder Person.
 // Wie Haut, Haar und Stoff im Licht aussehen, steht in stoff.js (LEUTE).
 // Ein Arm steht in seinem eigenen Raum, modelliert ist der rechte: Handgelenk im Ursprung, Finger nach −z, Handrücken nach +y, Daumen nach −x. Links ist gespiegelt.
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { BALKEN, FARBEN } from '../gemeinsam/daten.js';
 import { gemach } from './anwaermen.js';
 import { felder } from './felder.js';
 import { entpacke, hole } from './kunst.js';
-import { U, schattenstoff, stoff } from './stoff.js';
+import { HAND_TIEFE, U, schattenstoff, stoff } from './stoff.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0, w = 1) => new THREE.Quaternion(x, y, z, w), RAD = Math.PI / 180;
 const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), glatt = (a, b, x) => { const t = klemm((x - a) / (b - a)); return t * t * (3 - 2 * t); }, misch = (a, b, t) => a + (b - a) * t;
@@ -30,20 +30,16 @@ const VORSCHLAG = [{ gesicht: 0, haut: 2, haar: 5, frisur: 1, kleid: 2 }, { gesi
 /** Gültige Nummern, egal was hereinkommt */
 export function zuege(farbe = 0, aussehen = null) { const v = VORSCHLAG[farbe % 4] || VORSCHLAG[0], a = {}; for (const k in AUSWAHL) { const n = aussehen ? aussehen[k] ?? v[k] : v[k]; a[k] = Number.isInteger(n) && n >= 0 ? n % AUSWAHL[k].length : 0; } return a; }
 const ton = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-/** Fest, Haut, Haar, Tuch (Borte, Hemd oder Schultern, je nach Person), Kittel: die Farben zu den Farbplätzen in kunst/leute.py. Was fest ist, bleibt, wie es gemalt ist */
-function farben(farbe, aussehen) { const a = zuege(farbe, aussehen); return [[1, 1, 1], ...[AUSWAHL.haut[a.haut], AUSWAHL.haar[a.haar], FARBEN[farbe % 4] || FARBEN[0], AUSWAHL.kleid[a.kleid]].map(ton)]; }
+/** Die Farben von Haut, Haar, Tuch (Borte, Hemd oder Schultern, je nach Person) und Kittel. Eine mittlere Stelle steht mit ½ im Bild (male() in kunst/meshy.py) */
+function toene(farbe, aussehen) { const a = zuege(farbe, aussehen); return [AUSWAHL.haut[a.haut], AUSWAHL.haar[a.haar], FARBEN[farbe % 4] || FARBEN[0], AUSWAHL.kleid[a.kleid]].map((h) => V(...ton(h).map((x) => (2 * x) ** 2.2))); }
 
 /** Welche Dateien braucht eine Figur, die so aussieht? */
 const stuecke = (farbe, aussehen) => { const z = zuege(farbe, aussehen), f = Object.keys(FRISUREN)[z.frisur]; return [`person-${Object.keys(PERSONEN)[z.gesicht]}`, ...(f === 'glatze' ? [] : [`haar-${f}`])]; };
-/** Skelett und Hände (Aufbau der Datei: kunst/leute.py). Personen und Frisuren kommen erst, wenn jemand sie trägt. wer: { farbe, aussehen }, diese sind gleich dabei. melde(Bytes): bei jedem Stück, das ankommt */
+/** Die eigenen Hände. Personen und Frisuren kommen erst, wenn jemand sie trägt. wer: { farbe, aussehen }, diese sind gleich dabei. melde(Bytes): bei jedem Stück, das ankommt */
 export async function ladeLeute(pfad = 'kunst/', melde = () => {}, wer = []) {
   const da = {}, kommt = {}, hol = (n, m = () => {}) => kommt[n] ||= (n.startsWith('haar') ? ladeHaar : ladePerson)(`${pfad}${n}`, m).then((x) => da[n] = x, (e) => { setTimeout(() => delete kommt[n], 3000); throw e; });      // geht es schief, versucht es das Spiel nach drei Sekunden wieder
-  const [puffer] = await Promise.all([hole(`${pfad}leute.bin`, melde).then(entpacke), ...wer.flatMap((f) => stuecke(f.farbe, f.aussehen)).map((n) => hol(n, melde))]), { kopf, ab } = lies(puffer, 0x534b4c31), netze = {};
-  for (const m of kopf.netze) {
-    const e = m.e, nimm = felder(puffer, ab + m.o, m), P = orte(nimm(Uint16Array, e * 3, 3), m);
-    netze[m.n] = { e, P, N: nimm(Int8Array, e * 3, 3), ao: nimm(Uint8Array, e), uv: nimm(Int16Array, e * 2, 2), ton: nimm(Uint8Array, e * 3, 3), kachel: nimm(Uint8Array, e), wind: nimm(Uint8Array, e), dreiecke: nimm(Uint16Array, m.i), platz: nimm(Uint8Array, e), knochen: nimm(Uint8Array, e * 4, 4), gewicht: nimm(Uint8Array, e * 4, 4) };
-  }
-  return { ...kopf, netze, da,
+  const [hand] = await Promise.all([ladePerson(`${pfad}hand`, melde), ...wer.flatMap((f) => stuecke(f.farbe, f.aussehen)).map((n) => hol(n, melde))]);
+  return { da, hand: { ...hand, netz: beideHaende(hand) },
     /** Ist alles da, was diese Figur braucht? Sonst kommt es jetzt */
     bereit(farbe, aussehen) { const fehlt = stuecke(farbe, aussehen).filter((n) => !da[n]); for (const n of fehlt) hol(n).catch(() => {}); return !fehlt.length; },
     /** Alles, was es zur Auswahl gibt, eines nach dem anderen */
@@ -56,12 +52,17 @@ const orte = (p, { min, mass }) => Float32Array.from(p, (x, i) => min[i % 3] + x
 /** Ein Netz, das an Knochen hängt */
 function netz(P, N, uv, uvnorm, ton, art, knochen, gewicht, dreiecke) { const g = new THREE.BufferGeometry(), a = (n, w, k, norm = false) => g.setAttribute(n, new THREE.BufferAttribute(w, k, norm)); a('position', P, 3); a('normal', N, 4, true); a('uv', uv, 2, uvnorm); a('ton', ton, 4, true); a('art', art, 4); a('skinIndex', knochen, 4); a('skinWeight', gewicht, 4, true); g.setIndex(new THREE.BufferAttribute(dreiecke, 1)); return g; }
 
-/** Eine Person aus Meshy (Aufbau der Dateien: kunst/meshy.py). ruhe: je Knochen die Matrix, die ihr Netz aus der T-Haltung in seinen Raum führt */
+/** Eine Person aus Meshy (Aufbau der Dateien: kunst/meshy.py), oder nur eine Hand (kunst/hand.py). ruhe: je Knochen die Matrix, die ihr Netz aus der T-Haltung in seinen Raum führt */
 async function ladePerson(datei, melde) {
   const [puffer, b] = await Promise.all([hole(`${datei}.bin`, melde).then(entpacke), hole(`${datei}.webp`, melde).then((d) => createImageBitmap(new Blob([d]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))]), { kopf: K, ab } = lies(puffer, 0x534b5031), { e, gross } = K, nimm = felder(puffer, ab, K);
   const P = orte(nimm(Uint16Array, e * 3, 3), K), n = nimm(Int8Array, e * 3, 3), N = new Int8Array(e * 4), uv = nimm(Uint16Array, e * 2, 2), knochen = nimm(Uint8Array, e * 4, 4), gewicht = nimm(Uint8Array, e * 4, 4), dreiecke = nimm(Uint16Array, K.i); for (let i = 0; i < e * 3; i++) N[Math.floor(i / 3) * 4 + i % 3] = n[i];
-  const kopf = K.skelette.figur.findIndex((k) => k.n === 'kopf'), oben = []; for (let i = 0; i < e; i++) if ([0, 1, 2, 3].some((k) => knochen[i * 4 + k] === kopf && gewicht[i * 4 + k] > 127)) oben.push(V().fromArray(P, i * 3).multiplyScalar(gross));
-  return { ...K, netz: netz(P, N, uv, true, new Uint8Array(e * 4).fill(128), new Uint8Array(e * 4), knochen, gewicht, dreiecke), bilder: await gemach(personbilder(b)), spitzen: spitzen(oben, V(...K.skelette.figur[kopf].o)), ruhe: K.ruhe.map((m) => new THREE.Matrix4().set(...m, 0, 0, 0, 1)) };
+  const F = K.skelette.figur || [], kopf = F.findIndex((k) => k.n === 'kopf'), oben = []; for (let i = 0; i < e; i++) if ([0, 1, 2, 3].some((k) => knochen[i * 4 + k] === kopf && gewicht[i * 4 + k] > 127)) oben.push(V().fromArray(P, i * 3).multiplyScalar(gross));
+  return { ...K, netz: netz(P, N, uv, true, new Uint8Array(e * 4).fill(128), new Uint8Array(e * 4), knochen, gewicht, dreiecke), bilder: await gemach(personbilder(b)), spitzen: F.length ? spitzen(oben, V(...F[kopf].o)) : [], ruhe: K.ruhe.map((m) => new THREE.Matrix4().set(...m, 0, 0, 0, 1)) };
+}
+/** Aus der rechten Hand werden zwei. Die linke ist ihr Spiegelbild: dieselben Ecken, aber an den Knochen des linken Arms, und jedes Dreieck läuft andersherum */
+function beideHaende({ netz: g, ruhe }) {
+  const e = g.attributes.position.count, zwei = (n) => { const a = g.attributes[n].array, b = new a.constructor(a.length * 2); b.set(a); b.set(a, a.length); return b; }, K = zwei('skinIndex'), d = g.index.array, I = new Uint16Array(d.length * 2); for (let i = e * 4; i < e * 8; i++) K[i] += ruhe.length;
+  I.set(d); for (let i = 0; i < d.length; i += 3) { I[d.length + i] = e + d[i]; I[d.length + i + 1] = e + d[i + 2]; I[d.length + i + 2] = e + d[i + 1]; } return netz(zwei('position'), zwei('normal'), zwei('uv'), true, zwei('ton'), zwei('art'), K, zwei('skinWeight'), I);
 }
 /** Eine Frisur (Aufbau der Dateien: kunst/haar.py). Ihre Ecken stehen im Raum des Schädels: Mitte im Ursprung, halbe Breite, Höhe und Tiefe je 1 */
 async function ladeHaar(datei, melde) {
@@ -77,25 +78,9 @@ function* personbilder(b) {
   b.close(); const [pFarbe, pRelief, pMaske] = B.map((d, i) => { const t = new THREE.DataTexture(d, w, w, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = i ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; return t; }); return { pFarbe, pRelief, pMaske };
 }
 
-/** Fügt Teile aus leute.bin zu einem einzigen Netz zusammen und rechnet die Farben f der Person ein. teile: [{ n: Netz, spiegel, ab: Nummer des ersten Knochens }] */
-function fuege(kunst, leute, teile, f) {
-  const lage = leute.stoffe.map((n) => kunst.stoffe.indexOf(n)), L = teile.map((t) => ({ ...t, m: leute.netze[t.n] })), e = L.reduce((s, t) => s + t.m.e, 0), d = L.reduce((s, t) => s + t.m.dreiecke.length, 0);
-  const P = new Float32Array(e * 3), N = new Int8Array(e * 4), UV = new Float32Array(e * 2), T = new Uint8Array(e * 4), A = new Uint8Array(e * 4), K = new Uint8Array(e * 4), G = new Uint8Array(e * 4), I = new Uint16Array(d); let o = 0, j = 0;
-  for (const { m, spiegel, ab = 0 } of L) {
-    const x = spiegel ? -1 : 1;
-    for (let i = 0; i < m.e; i++) {
-      const q = o + i, c = f[m.platz[i]] || f[0]; for (let k = 0; k < 3; k++) { P[q * 3 + k] = m.P[i * 3 + k] * (k ? 1 : x); N[q * 4 + k] = m.N[i * 3 + k] * (k ? 1 : x); T[q * 4 + k] = Math.min(255, m.ton[i * 3 + k] * c[k]); }
-      UV[q * 2] = m.uv[i * 2] / leute.uv; UV[q * 2 + 1] = m.uv[i * 2 + 1] / leute.uv; T[q * 4 + 3] = m.ao[i]; A[q * 4] = lage[m.kachel[i]]; A[q * 4 + 2] = m.wind[i]; for (let k = 0; k < 4; k++) { K[q * 4 + k] = m.knochen[i * 4 + k] + ab; G[q * 4 + k] = m.gewicht[i * 4 + k]; }
-    }
-    for (let i = 0; i < m.dreiecke.length; i += 3) { I[j] = o + m.dreiecke[i]; I[j + 1] = o + m.dreiecke[i + (spiegel ? 2 : 1)]; I[j + 2] = o + m.dreiecke[i + (spiegel ? 1 : 2)]; j += 3; }
-    o += m.e;
-  }
-  return netz(P, N, UV, false, T, A, K, G, I);
-}
-
 // ------------------------------------------------------------------ Hand: Finger beugen und zugreifen
 const FINGER = ['zeige', 'mittel', 'ring', 'klein'], achsdreh = (a, w, q = Q()) => q.setFromAxisAngle(a, w * RAD);
-/** Fingerhaltungen: je Finger [Grundgelenk, Mitte, Spitze, Spreizen], Daumen [anlegen, gegenüberstellen, Mitte, Spitze]. Grad, 0 ist gestreckt */
+/** Fingerhaltungen: je Finger [Grundgelenk, Mitte, Spitze, Spreizen], Daumen [anlegen, gegenüberstellen, Mitte, Spitze, um sich selbst gedreht]. Grad, 0 ist gestreckt */
 const f4 = (g, m, s, spreiz = [0, 0, 0, 0], zu = [0, 0, 0, 0]) => FINGER.map((_, i) => [g + zu[i], m + zu[i] * 0.8, s + zu[i] * 0.5, spreiz[i]]);
 const HALTUNG = {
   locker: { f: f4(20, 28, 16, [2, 0, -2, -4], [0, 3, 7, 10]), d: [14, 12, 10, 16] },
@@ -126,7 +111,7 @@ class Arm {
   }
   beuge(F) {
     const s = this.seite, q = this.q; FINGER.forEach((n, i) => { for (let j = 0; j < 3; j++) { const k = this.k[n + (j + 1)]; achsdreh(k.a, F.f[i][j] - k.beuge, k.b.quaternion); if (!j) k.b.quaternion.premultiply(achsdreh(k.u, -F.f[i][3] * s, q)); } });
-    const [ab, gegen, m, e] = F.d, D = this.k.daumen1; achsdreh(OBEN_, -ab * s, D.b.quaternion).premultiply(achsdreh(LAENGS, gegen * s, q)); for (const [n, w] of [['daumen2', m], ['daumen3', e]]) { const k = this.k[n]; achsdreh(k.a, w - k.beuge, k.b.quaternion); }
+    const [ab, gegen, m, e, um = 0] = F.d, D = this.k.daumen1; achsdreh(OBEN_, -ab * s, D.b.quaternion).premultiply(achsdreh(LAENGS, gegen * s, q)).multiply(achsdreh(D.d, um * s, q)); for (const [n, w] of [['daumen2', m], ['daumen3', e]]) { const k = this.k[n]; achsdreh(k.a, w - k.beuge, k.b.quaternion); }
   }
 }
 const OBEN_ = V(0, 1, 0), LAENGS = V(0, 0, 1), QUER = V(1, 0, 0);
@@ -141,6 +126,17 @@ function griffUm(arm, c, a, r, { d = [18, 40], spreiz = [2, 0, -2, -5], locker =
   const D = arm.k.daumen1, vor = achsdreh(OBEN_, -d[0], Q()).premultiply(achsdreh(LAENGS, d[1], Q())), o = D.o.clone().addScaledVector(z.copy(D.d).applyQuaternion(vor), D.l); let dreh = vor.clone(); const W = [];
   for (const n of ['daumen2', 'daumen3']) { const k = arm.k[n]; let w = -10; for (; w < (n === 'daumen2' ? 58 : 72); w += 1) { q.copy(dreh).multiply(achsdreh(k.a, w - k.beuge, q1)); let zu = false; for (const t of [0.5, 0.8, 1]) { y.copy(k.d).applyQuaternion(q).multiplyScalar(k.l * t).add(o); if (abstand(y) < (daumenAuf ?? r) + misch(k.r[0], k.r[1], t) * 0.92 + locker) zu = true; } if (zu) break; } W.push(w); dreh.multiply(achsdreh(k.a, w - k.beuge, q1)); o.addScaledVector(z.copy(k.d).applyQuaternion(dreh), k.l); }
   return { f, d: [d[0], d[1], ...W] };
+}
+
+/** Den Daumen um einen Stiel legen, den Fingern entgegen: Er kommt vom Handballen, geht unten durch und trifft vorn auf die Spitzen. Gesucht wird in kleinen Schritten, bis er anliegt. c, a, r wie bei griffUm */
+function daumenUm(arm, c, a, r) {
+  const D = arm.k.daumen1, K = [arm.k.daumen2, arm.k.daumen3], GRENZEN = [[-35, 60], [-30, 110], [0, 62], [0, 78], [-80, 60]], q = Q(), h = Q(), o = V(), p = V(), d = V(), n = V().crossVectors(a, OBEN_).normalize(), unten = V().crossVectors(n, a).normalize().negate(); if (n.z > 0) n.negate();      // n: zu den Fingern hin, unten: von der Handfläche weg
+  const miss = (w) => {
+    let e = 0; achsdreh(OBEN_, -w[0], q).premultiply(achsdreh(LAENGS, w[1], h)).multiply(achsdreh(D.d, w[4], h)); o.copy(D.o); d.copy(D.d).applyQuaternion(q); const teil = (k, von, liegt) => { for (const t of von) { p.copy(d).multiplyScalar(k.l * t).add(o).sub(c); const l = Math.sqrt(Math.max(0, p.lengthSq() - p.dot(a) ** 2)) - r - misch(k.r[0], k.r[1], t) * 0.94; e += l < 0 ? l * l * 9e4 : liegt * l * l * 6e3; } o.addScaledVector(d, k.l); };
+    teil(D, [0.6, 1], 0.05); K.forEach((k, i) => { q.multiply(achsdreh(k.a, w[2 + i] - k.beuge, h)); d.copy(k.d).applyQuaternion(q); teil(k, [0.35, 0.7, 1], 1); }); p.copy(o).sub(c); const l = Math.max(1e-4, Math.hypot(p.dot(n), p.dot(unten))), rund = Math.atan2(p.dot(n), p.dot(unten)) / RAD, quer = p.dot(a);      // rund: 0 steht die Spitze genau unter dem Stiel, darüber geht sie den Fingern entgegen
+    return e + ((rund - 18) / 30) ** 2 + (Math.max(0, quer - 0.062) + Math.max(0, 0.018 - quer)) ** 2 * 4e3 + ((w[0] - 15) / 90) ** 2 + ((w[1] - 45) / 110) ** 2 + (w[4] / 70) ** 2 + ((w[2] - w[3]) / 90) ** 2;
+  };
+  let best = null, gut = Infinity; for (const start of [[17, 52, 25, 30, 0], [0, 20, 30, 40, -30], [30, 80, 20, 30, -40], [-10, 60, 35, 45, -50]]) { const w = [...start]; let e = miss(w); for (let s = 16; s > 0.4; s *= 0.62) for (let k = 0; k < 6; k++) for (let i = 0; i < 5; i++) for (const v of [s, -s]) { const alt = w[i]; w[i] = klemm(alt + v, ...GRENZEN[i]); const f = miss(w); if (f < e) e = f; else w[i] = alt; } if (e < gut) { gut = e; best = w; } } return best;
 }
 
 /** Drehung aus zwei Richtungen: vorn wird −z, oben wird +y */
@@ -161,11 +157,16 @@ const DING = {
 const HOLZ = { stein: 'feuerstein', stock: 'stock', gras: 'grasbuendel', ast: 'tannenast' };
 const achsen3 = (a, v) => { a = a.clone().normalize(); v = v.clone().addScaledVector(a, -a.dot(v)).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(a, v), a, v)); };
 /** Ruhelage der Axt: Ort des Griffs, Richtung zum Kopf, Richtung der Schneide */
-const AXTRUHE = [V(0.262, -0.205, -0.44), V(-0.30, 0.80, -0.52), V(-0.84, -0.42, -0.36)];
+const AXTRUHE = [V(0.262, -0.205, -0.44), V(-0.31, 0.84, -0.45), V(-0.62, -0.20, -0.76)];
 /** So liegt ein Stiel quer durch die rechte Faust, der Kopf auf der Daumenseite */
 const FAUST = { a: V(-0.935, -0.03, -0.35).normalize(), v: V(0, 0, -1) };
+/** Die Faust um einen Stiel der Dicke r */
+function griffStiel(arm, r) { const c = griffbei(r); return { c, f: griffUm(arm, c, FAUST.a, r).f, d: daumenUm(arm, c, FAUST.a, r) }; }
+/** Die Hand flach auf einem Balken. rund: die Finger quer darum herum, laengs: ihm entlang. Der Daumen liegt gespreizt an */
+const DRUCK = 0.007;      // so tief drückt sich die Hand in die Rinde
+function griffStamm(arm) { const um = (a) => ({ f: griffUm(arm, griffbei(BALKEN.r - DRUCK), a, BALKEN.r, { spreiz: [2, 0, -1, -3] }).f, d: [-24, 14, 6, 10, 0] }); const laengs = um(V(0, 0, -1)); return { rund: um(V(-1, 0, 0)), laengs, rand: { ...laengs, d: [-46, 88, 2, 8, 0] } }; }
 const zwischen = (a, b, t) => ({ ...a, p: a.p.clone().lerp(b.p, t), q: a.q.clone().slerp(b.q, t) });
-const mischF = (a, b, t) => ({ f: a.f.map((x, i) => x.map((w, j) => misch(w, b.f[i][j], t))), d: a.d.map((w, i) => misch(w, b.d[i], t)) });
+const mischF = (a, b, t) => ({ f: a.f.map((x, i) => x.map((w, j) => misch(w, b.f[i][j], t))), d: [0, 1, 2, 3, 4].map((i) => misch(a.d[i] || 0, b.d[i] || 0, t)) });
 const beide = (a, b, t) => ({ ...zwischen(a, b, t), f: mischF(a.f, b.f, t) });
 const rauschen = (t, s) => Math.sin(t + s) * 0.5 + Math.sin(t * 1.73 + s * 2.1) * 0.3 + Math.sin(t * 2.9 + s * 0.7) * 0.2;
 /** Die linke Hand in echten Koordinaten: Mitte, Richtung der Finger, Richtung des Handrückens */
@@ -208,9 +209,14 @@ const POSEN = {
   },
   /** Das Brett auf dem Boden festdrücken */
   halten({ t, o, ort }) { const G = ort(V(0, -0.74, -0.52), 0.64), pu = glatt(0.05, 0.4, o.pustet || 0), y = 0.043 + 0.003 * Math.sin(t * 1.3), eine = (h, m) => beide({ ...h(m * 0.128, y, 0.045, -0.34 * m, 0.16, -0.93, 0.10 * m, 0.96, 0.22), f: HALTUNG.platte, fest: true }, { ...h(m * 0.088, 0.032, 0.052, -0.26 * m, 0.04, -0.96, 0.92 * m, 0.36, -0.20), f: HALTUNG.schale }, pu); return { r: eine(lage, 1), l: eine(links, -1), G, rate: 10 }; },
-  /** Von beiden Seiten um den Stamm, Daumen oben. last: Ende des Balkens in der Welt, r: Richtung zum andern Ende */
-  tragen({ s, c, g, balken }) { const G = balken(BALKEN_VOR), w = 0.010 * g, eine = (h, m) => ({ ...h(m * 0.169 + s * w * 0.6, 0.089 - Math.abs(c) * w, -0.215 - m * 0.03, -0.32 * m, -0.20, -0.92, 0.80 * m, 0.56, 0.05), f: HALTUNG.stamm, fest: true }); return { r: eine(lage, 1), l: eine(links, -1), G, rate: 12 }; },
-  schleifen({ s, g, balken }) { const G = balken(BALKEN_VOR), z = 0.022 * Math.max(0, s) * g, eine = (h, m, vor) => ({ ...h(m * 0.162, 0.096, vor + z, -0.30 * m, -0.34, -0.89, 0.78 * m, 0.60, -0.05), f: HALTUNG.stamm, fest: true }); return { r: eine(lage, 1, -0.13), l: eine(links, -1, -0.22), G, rate: 12 }; },
+  /** Beide Hände am Stamm, je nachdem wohin er zeigt. Vom Blick weg: Sie packen sein Ende links und rechts am Rand, die Daumen auf der Schnittfläche. Quer: beide von oben darüber. Hinter einen: von beiden Seiten darum herum, die Finger obenauf.
+   *  Gerechnet als Ort rund um den Stamm (hoch: Winkel über der eigenen Seite), dem Stamm entlang (vor) und als Richtung der Finger (quer: 0 nach unten um die eigene Seite, 90 dem Stamm entlang, 180 nach oben auf die andere). So liegt die Hand immer auf dem Holz */
+  stamm({ stamm }) {
+    const { p, u, auf, w, t, weg, bis } = stamm(), G = this.griff.stamm, eine = (h, m) => {
+      const S = V().crossVectors(u, auf).normalize().multiplyScalar(m), O = V().crossVectors(S, u).multiplyScalar(m), her = w * m > 0, hoch = misch(weg ? 14 : 50, her ? 70 : 110, t) * RAD, quer = misch(weg ? 82 : 155, her ? 180 : 0, t) * RAD, vor = weg && !her ? misch(0.022, 0.075, glatt(0, 0.3, t)) - bis : misch(weg ? 0.022 - bis : 0, her ? 0.15 : -0.15, t);
+      const n = S.clone().multiplyScalar(Math.cos(hoch)).addScaledVector(O, Math.sin(hoch)), f = S.multiplyScalar(Math.sin(hoch)).addScaledVector(O, -Math.cos(hoch)).multiplyScalar(Math.cos(quer)).addScaledVector(u, Math.sin(quer)), c = p.clone().addScaledVector(u, vor).addScaledVector(n, BALKEN.r + FLAECHE - DRUCK); return { ...h(...c, ...f, ...n), f: mischF(weg ? G.rand : G.laengs, G.rund, weg ? glatt(0, 0.6, t) : Math.abs(Math.cos(quer))), klebt: true };
+    }; return { r: eine(lage, 1), l: eine(links, -1), rate: 12 + 400 * glatt(0.1, 0.5, this.seit) };
+  },
   /** Grashalme um Stiel und Klinge wickeln: links festhalten, rechts im Kreis herum */
   binden({ t, axt, o }) {
     const a = V(0.80, 0.34, -0.50).normalize(), l = this.stiel(V(0.125, -0.215, -0.42), V(-a.x, a.y, a.z), V(0.10, -0.42, -0.90), 'axtoben'), kopf = V(-0.125, -0.215, -0.42).addScaledVector(a, 0.175); this.fass('l', `axt${axt || o.klinge || 1}`, 'axtoben', -1.75);
@@ -231,8 +237,10 @@ const POSEN = {
   },
   liegt({ t }) { const r = lage(0.10, -0.17, -0.46, -0.75, 0.25, -0.61, 0.35, 0.10, 0.93), l = lage(0.26, -0.34, -0.40, -0.40, 0.10, -0.90, 0.70, 0.60, 0.20); return { r: { ...r, f: HALTUNG.halb }, l: { ...gespiegelt(l), f: HALTUNG.halb }, rate: 3 }; },
 };
-/** Der eigene Balken: Sein Ende liegt vom Auge aus so weit rechts, unten und vorn, damit man ihn und die Hände daran sieht */
-export const BALKEN_VOR = { x: 0.16, y: -0.38, z: -0.42 };
+/** Der eigene Balken: Hier fasst man ihn an, vom Auge aus so weit rechts, unten und vorn, damit man ihn und beide Hände sieht */
+export const BALKEN_VOR = { x: 0.04, y: -0.37, z: -0.57 };
+/** Wie er dabei liegt. x, z: Richtung zu seinem andern Ende, vom Körper aus (x rechts, −z vorn). t: 1 heisst quer, 0 der Länge nach. weg: Er zeigt nach vorn. bis: so weit ist es von den Händen zum eigenen Ende */
+export function balkenlage(x, z) { const t = glatt(0.15, 0.95, Math.abs(x) / (Math.hypot(x, z) || 1)), weg = z < 0; return { t, weg, bis: misch(weg ? 0 : 0.2, 0.22, t) }; }
 const STEIN = { p: V(-0.006, -0.063, -0.084), q: Q().setFromEuler(new THREE.Euler(2.7, 0.5, 0.3)) };
 
 /** Die eigenen Hände und was darin liegt, beim Feuer: Der Boden wirft etwas Licht zurück, und durch Gras scheint es rot. Sonst wären sie vor den Flammen schwarz.
@@ -247,7 +255,7 @@ function nahstoff(glut, o) {
 #if defined(USE_SHADOWMAP) && NUM_POINT_LIGHT_SHADOWS > 0
   for(int i=0;i<NUM_POINT_LIGHT_SHADOWS;i++){ vec4 q=pointShadowMatrix[i]*vec4(welt.xyz,1.); float l=max(length(q.xyz),.01); q.xyz*=max(l-.55,min(l,.40))/l; vPointShadowCoord[i]=q; }
 #endif`);
-    s.fragmentShader = `uniform vec4 uGlutNah;\n#ifdef BILD\n#define HELLER .034\n#else\n#define HELLER .075\n#endif\n${s.fragmentShader}`.replace('#include <lights_fragment_maps>', `if(uGlutNah.w>.001){ vec3 zl=uGlutNah.xyz-geometryPosition; float ld=max(length(zl),.004); zl/=ld; vec3 lc=vec3(1.,.36,.08)*uGlutNah.w/(ld*ld*55.+.22); float an=max(0.,dot(normal,zl));
+    s.fragmentShader = `uniform vec4 uGlutNah;\n#ifdef PERSON\n#define HELLER .034\n#else\n#define HELLER .075\n#endif\n${s.fragmentShader}`.replace('#include <lights_fragment_maps>', `if(uGlutNah.w>.001){ vec3 zl=uGlutNah.xyz-geometryPosition; float ld=max(length(zl),.004); zl/=ld; vec3 lc=vec3(1.,.36,.08)*uGlutNah.w/(ld*ld*55.+.22); float an=max(0.,dot(normal,zl));
     reflectedLight.directDiffuse+=lc*(material.diffuseColor*schattig*(.07+an)+vec3(1.,.20,.05)*durch*schattig*.35*(1.-an)); }
 #if NUM_POINT_LIGHTS > 0
   for(int i=0;i<NUM_POINT_LIGHTS;i++){ vec3 zl=pointLights[i].position-geometryPosition; float ld=max(length(zl),.05); zl/=ld; vec3 lc=pointLights[i].color*getDistanceAttenuation(ld,pointLights[i].distance,pointLights[i].decay)*RECIPROCAL_PI;
@@ -260,17 +268,16 @@ function nahstoff(glut, o) {
 /** Die Gruppe hängt an der Kamera: Ursprung ist das Auge, Blick nach −z */
 export class Haende {
   constructor(kunst, leute, { farbe = 0, aussehen = null } = {}) {
-    this.kunst = kunst; this.leute = leute; this.gruppe = new THREE.Group(); const glut = this.glut = { value: new THREE.Vector4() }; this.holz = nahstoff(glut, { bild: true, glanz: 0.22 }); this.ding = nahstoff(glut, { glanz: 0.5, glas: true }); this.kraut = nahstoff(glut, { blatt: true, glanz: 0.3 });
-    const S = leute.skelette.arm; this.r = new Arm(S, 1); this.l = new Arm(S, -1); this.gruppe.add(this.r.k.hand.b, this.l.k.hand.b); this.skelett = new THREE.Skeleton([...this.r.knochen, ...this.l.knochen], [...this.r.umkehr, ...this.l.umkehr]);      // Ober- und Unterarm sind nur der Nummern wegen dabei
-    this.netz = new THREE.SkinnedMesh(new THREE.BufferGeometry(), this.holz); this.netz.frustumCulled = false; this.netz.receiveShadow = true; this.gruppe.add(this.netz); this.kleide({ farbe, aussehen }); this.netz.bind(this.skelett, new THREE.Matrix4());
+    this.kunst = kunst; this.leute = leute; this.gruppe = new THREE.Group(); const glut = this.glut = { value: new THREE.Vector4() }; const { skelette, ruhe, netz, bilder } = leute.hand; this.haut = nahstoff(glut, { glanz: 0.22, person: { ...bilder, uTon: toene(farbe, aussehen), uLid: 0 } }); this.ding = nahstoff(glut, { glanz: 0.5, glas: true }); this.kraut = nahstoff(glut, { blatt: true, glanz: 0.3 });
+    const S = skelette.arm, um = new THREE.Matrix4().makeScale(-1, 1, 1); this.r = new Arm(S, 1); this.l = new Arm(S, -1); this.gruppe.add(this.r.k.hand.b, this.l.k.hand.b); this.skelett = new THREE.Skeleton([...this.r.knochen, ...this.l.knochen], [...ruhe, ...ruhe.map((m) => um.clone().multiply(m))]);      // Ober- und Unterarm sind nur der Nummern wegen dabei
+    this.netz = new THREE.SkinnedMesh(netz, this.haut); this.netz.frustumCulled = false; this.netz.receiveShadow = true; this.gruppe.add(this.netz); this.netz.bind(this.skelett, new THREE.Matrix4());
     // Griffe: einmal ausrechnen, wie sich die Finger um etwas legen
-    const um = (r, o) => { const c = griffbei(r); return { c, ...griffUm(this.r, c, FAUST.a, r, o) }; };
-    this.griff = { axt: um(0.0205, { d: [17, 52] }), axtoben: um(0.0195, { d: [17, 52] }), stock: um(0.0165, { d: [19, 54] }), gras: um(0.019, { d: [18, 52] }), ast: um(0.0165, { d: [19, 54] }), stein: griffUm(this.r, STEIN.p, null, 0.043, { d: [10, 46], spreiz: [8, 2, -4, -10] }) };
+    this.griff = { ...Object.fromEntries(Object.entries(DING).map(([n, { r }]) => [n, griffStiel(this.r, r)])), stein: griffUm(this.r, STEIN.p, null, 0.043, { d: [10, 46], spreiz: [8, 2, -4, -10] }), stamm: griffStamm(this.r) };
     this.dinge = {}; this.halter = { r: new THREE.Group(), l: new THREE.Group(), frei: new THREE.Group() }; this.r.k.hand.b.add(this.halter.r); this.l.k.hand.b.add(this.halter.l); this.gruppe.add(this.halter.frei);
-    const leer = () => ({ p: V(0.3, -0.6, -0.3), q: Q(), f: mischF(HALTUNG.locker, HALTUNG.locker, 0) }); this.ist = { r: leer(), l: leer() }; this.phase = 0; this.tempo = this.renn = this.tief = 0; this.nach = { x: 0, y: 0 }; this.klinge = V(0, 0.365, 0.12); this.neu = true; this.hat = '';
+    const leer = () => ({ p: V(0.3, -0.6, -0.3), q: Q(), f: mischF(HALTUNG.locker, HALTUNG.locker, 0) }); this.ist = { r: leer(), l: leer() }; this.phase = 0; this.tempo = this.renn = this.tief = 0; this.nach = { x: 0, y: 0 }; this.klinge = V(0, 0.365, 0.12); this.neu = true; this.hat = ''; this.seit = 0;
   }
-  /** Farben von Haut und Binde wechseln */
-  kleide({ farbe = 0, aussehen = null } = {}) { this.netz.geometry.dispose(); const n = this.leute.skelette.arm.length; this.netz.geometry = fuege(this.kunst, this.leute, [{ n: 'hand' }, { n: 'binde' }, { n: 'hand', spiegel: true, ab: n }, { n: 'binde', spiegel: true, ab: n }], farben(farbe, aussehen)); }
+  /** Die Farbe der Haut wechseln */
+  kleide({ farbe = 0, aussehen = null } = {}) { this.haut.userData.eigen.uTon.value = toene(farbe, aussehen); }
 
   /** Zeigt ein Ding in einer Hand (r, l) oder frei. p, q: Ort und Drehung im Raum des Halters */
   zeig(wo, name, p = null, q = null, mal = 1) {
@@ -281,16 +288,17 @@ export class Haende {
   /** Wo muss die rechte Hand hin, damit ihr Griff bei p liegt, der Kopf des Stiels nach a zeigt und die Schneide nach v? */
   stiel(p, a, v, art = 'axt') { const q = achsen3(a, v).multiply(achsen3(FAUST.a, FAUST.v).invert()); return { p: p.clone().sub(this.griff[art].c.clone().applyQuaternion(q)), q, f: this.griff[art] }; }
 
-  /** o: { zeit, tempo, rennt, phase, art, hieb, getroffen, traegt, schleift, last, axt, haelt, dreht, glut, pustet, kalt, greift, blickdreh, liegt, ort }.
+  /** o: { zeit, tempo, rennt, phase, art, hieb, getroffen, traegt, last, axt, haelt, dreht, glut, pustet, kalt, greift, blickdreh, liegt, ort }.
    *  ort: { x, y, z } in der Welt, wo man gerade arbeitet (Loch im Brett, Schläfer, Scheibe): Dann liegen die Hände auf dem Bild genau dort */
   bewege(o, dt) {
     const t = o.zeit, k = (r) => 1 - Math.exp(-r * dt), v = o.tempo || 0; this.tempo += (v - this.tempo) * k(9); this.renn += ((typeof o.rennt === 'number' ? o.rennt : o.rennt ? 1 : 0) - this.renn) * k(7); const g = klemm(this.tempo / 3.6), re = this.renn * g;
-    this.phase = o.phase ?? this.phase + dt * (v > 0.2 ? 3 + v * 1.65 : 0); const ph = this.phase, kalt = o.kalt || 0, axt = o.axt || 0, art = o.liegt ? 'liegt' : POSEN[o.art] ? o.art : o.schleift ? 'schleifen' : o.traegt ? 'tragen' : o.hieb >= 0 && axt ? 'hieb' : 'frei';
+    this.phase = o.phase ?? this.phase + dt * (v > 0.2 ? 3 + v * 1.65 : 0); const ph = this.phase, kalt = o.kalt || 0, axt = o.axt || 0, art = o.liegt ? 'liegt' : POSEN[o.art] ? o.art : o.traegt ? 'stamm' : o.hieb >= 0 && axt ? 'hieb' : 'frei';
+    if (art !== this.art) { this.art = art; this.seit = 0; } else this.seit += dt; U.uHand.value = art === 'stamm' ? 1 : HAND_TIEFE;
     // Der Körper steht aufrecht, auch wenn der Kopf nach unten schaut: Drehung vom Körper in den Raum der Kamera
     this.gruppe.updateWorldMatrix(true, false); const kq = this.gruppe.getWorldQuaternion(Q()), vorn = V(0, 0, -1).applyQuaternion(kq), auf = Q().setFromAxisAngle(OBEN_, Math.atan2(-vorn.x, -vorn.z)).premultiply(kq.clone().invert()), hinein = (p) => this.gruppe.worldToLocal(V(p.x, p.y, p.z));
     const ort = (sonst, weit) => { let p; if (o.ort) { p = hinein(o.ort); const l = p.length(); if (l > weit) p.multiplyScalar(weit / l); } else p = sonst.clone().applyQuaternion(auf); return { p, q: auf }; };
-    const balken = (sonst) => { const l = o.last && typeof o.last === 'object' ? o.last : null, p = l ? hinein(l) : V(sonst.x, sonst.y, sonst.z).applyQuaternion(auf), q = auf.clone(); if (l?.r) { const r = V(l.r.x, l.r.y, l.r.z).applyQuaternion(kq.clone().invert()).normalize(), d = Q().setFromUnitVectors(V(0, 0, -1).applyQuaternion(auf), r), w = 2 * Math.acos(klemm(Math.abs(d.w))); q.premultiply(w > 0.8 ? Q().slerp(d, 0.8 / w) : d); } return { p, q }; };      // Liegt der Balken quer oder hinter einem, bleiben die Arme trotzdem vor dem Körper
-    for (const m of Object.values(this.dinge)) m.userData.da = false; let { r: R, l: L, G, rate = 11 } = POSEN[art].call(this, { t, dt, s: Math.sin(ph), c: Math.cos(ph), g, re, kalt, axt, o, ort, balken }); if (G) { R = imRaum(G, R); L = imRaum(G, L); }
+    const stamm = () => { const l = o.last && typeof o.last === 'object' ? o.last : null, B = BALKEN_VOR, im = (x, y, z) => V(x, y, z).applyQuaternion(auf), u = l?.r ? V(l.r.x, l.r.y, l.r.z).applyQuaternion(kq.clone().invert()).normalize() : im(0, 0, -1); const L = balkenlage(u.dot(im(1, 0, 0)), u.dot(im(0, 0, 1))); if (!L.weg) u.negate(); return { ...L, p: l ? hinein(l) : im(B.x, B.y, B.z), u, auf: im(0, 1, 0), w: u.dot(im(1, 0, 0)) }; };      // u: dem Balken entlang, vom Blick weg
+    for (const m of Object.values(this.dinge)) m.userData.da = false; let { r: R, l: L, G, rate = 11 } = POSEN[art].call(this, { t, dt, s: Math.sin(ph), c: Math.cos(ph), g, re, kalt, axt, o, ort, stamm }); if (G) { R = imRaum(G, R); L = imRaum(G, L); }
     const hell = (art === 'bohren' || art === 'halten') && o.glut ? 4.4 * o.glut * (1 + 0.7 * (o.pustet || 0)) * (0.86 + 0.14 * rauschen(t * 9, 2)) : 0, W = this.glut.value; W.w += (hell - W.w) * k(9); if (G && hell) { W.x = G.p.x; W.y = G.p.y; W.z = G.p.z; }      // Glut im Raum der Kamera
     // Aufheben: kurz nach vorn greifen, mit der freien Hand
     const u = o.greift || 0; if (u > 0.01 && (art === 'frei' || art === 'hieb')) { const e = Math.sin(Math.PI * klemm(1 - u)) ** 0.8, h = { ...lage(0.085, -0.120, -0.54, -0.50, 0.42, -0.76, 0.36, 0.80, 0.42), f: mischF(HALTUNG.greift, HALTUNG.halb, glatt(0.62, 0.35, u)) }; if (axt) L = beide(L, { ...gespiegelt(h), f: h.f }, e); else R = beide(R, h, e); rate = 26; }
@@ -300,7 +308,7 @@ export class Haende {
     const dr = typeof o.blickdreh === 'number' ? { x: o.blickdreh, y: 0 } : o.blickdreh || { x: 0, y: 0 }; this.nach.x += (klemm(dr.x * 0.012, -0.05, 0.05) - this.nach.x) * k(8); this.nach.y += (klemm((dr.y || 0) * 0.012, -0.04, 0.04) - this.nach.y) * k(8);
     const zitter = kalt * kalt * 0.0024, stoss = (o.getroffen || 0) * 0.012; let i = 0;
     for (const [arm, Z, ist] of [[this.r, R, this.ist.r], [this.l, L, this.ist.l]]) {
-      const sofort = this.neu || this.springt, kk = sofort ? 1 : k(Z.rate || rate), ruhig = Z.fest ? 0.25 : 1; ist.p.lerp(Z.p, kk); ist.q.slerp(Z.q, kk); ist.f = mischF(ist.f, Z.f, sofort ? 1 : k(Math.min(24, (Z.rate || rate) * 1.4))); const q = ist.q.clone(), p = ist.p.clone();
+      const sofort = this.neu || this.springt, kk = sofort ? 1 : k(Z.rate || rate), ruhig = Z.klebt ? 0 : Z.fest ? 0.25 : 1; ist.p.lerp(Z.p, kk); ist.q.slerp(Z.q, kk); ist.f = mischF(ist.f, Z.f, sofort ? 1 : k(Math.min(24, (Z.rate || rate) * 1.4))); const q = ist.q.clone(), p = ist.p.clone();
       p.x += rauschen(t * 1.1, i * 5 + 1) * 0.0034 * ruhig + Math.sin(t * 61 + i * 2) * zitter + this.nach.x * ruhig; p.y += rauschen(t * 1.3, i * 5 + 3) * 0.0042 * ruhig + Math.sin(t * 1.55) * 0.0028 * ruhig + Math.sin(t * 53 + i) * zitter + this.nach.y * ruhig + Math.sin(t * 90) * stoss + weg; p.z += rauschen(t * 0.9, i * 5 + 4) * 0.003 * ruhig + stoss * 1.4;
       q.premultiply(achsdreh(LAENGS, (rauschen(t * 0.8, i + 7) * 1.1 + Math.sin(t * 57 + i) * kalt * kalt * 1.1) * ruhig, Q())).premultiply(achsdreh(QUER, rauschen(t * 0.9, i + 2) * ruhig, Q()));
       const H = arm.k.hand.b; H.position.copy(p); H.quaternion.copy(q); arm.beuge(ist.f); i++;
@@ -309,7 +317,7 @@ export class Haende {
   }
   /** Ort der Schneide in der Welt, für die Späne */
   spitze(v = V()) { const m = Object.entries(this.dinge).find(([n, d]) => n.startsWith('r:axt') && d.visible)?.[1] || this.halter.r; m.updateWorldMatrix(true, false); return m.localToWorld(m === this.halter.r ? v.set(0, -0.03, -0.1) : v.copy(this.klinge)); }
-  raeume() { this.netz.geometry.dispose(); for (const m of [this.holz, this.ding, this.kraut, this.skelett]) m.dispose(); this.gruppe.removeFromParent(); }
+  raeume() { for (const m of [this.haut, this.ding, this.kraut, this.skelett]) m.dispose(); this.gruppe.removeFromParent(); }
 }
 const EINS = Q();
 
@@ -473,8 +481,7 @@ export class Figur {
     // Die Arme mit allen Fingern hängen an den Schultern
     const arm = (seite) => { const A = new Arm(P.skelette.arm, seite), K = this.k[seite > 0 ? 'schulterR' : 'schulterL'], [x, y, z] = P.orte.gelenk; A.gelenk = V(-x * seite, y, z).sub(K.o); A.schluessel = K; A.k.oberarm.b.position.copy(A.gelenk); K.b.add(A.k.oberarm.b); A.rolle = 0; alle.push(...A.knochen); return A; };
     this.r = arm(1); this.l = arm(-1); this.skelett = new THREE.Skeleton(alle, P.ruhe); this.spitzen = P.spitzen; this.hoch = this.k.kopf.o.y + Math.max(...P.spitzen.map((s) => s.y));
-    // Die Farben: Eine mittlere Stelle steht mit ½ im Bild (male() in kunst/meshy.py)
-    this.stoff = stoff({ bild: true, glanz: 0.22, person: { ...P.bilder, uTon: farben(farbe, aussehen).slice(1).map((c) => V(...c.map((x) => (2 * x) ** 2.2))), uLid: 0 } }); this.schatten = schattenstoff();
+    this.stoff = stoff({ glanz: 0.22, person: { ...P.bilder, uTon: toene(farbe, aussehen), uLid: 0 } }); this.schatten = schattenstoff();
     const N = this.netz = new THREE.SkinnedMesh(P.netz, this.stoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = new THREE.Sphere(V(0, 0.85, 0), 1.7); this.gruppe.add(N); N.bind(this.skelett, new THREE.Matrix4()); if (F) this.setzeAuf(F);
     // Grundrichtungen der Beine
     const ri = (von, nach) => { const d = V().copy(this.k[nach].o).sub(this.k[von].o).normalize(); return this.rahmen(d, V(0, 0, 1)).invert(); }; this.bein = {}; for (const n of 'RL') this.bein[n] = { o: ri(`bein${n}`, `knie${n}`), u: ri(`knie${n}`, `fuss${n}`), l1: this.k[`bein${n}`].o.distanceTo(this.k[`knie${n}`].o), l2: this.k[`knie${n}`].o.distanceTo(this.k[`fuss${n}`].o) };
@@ -487,7 +494,7 @@ export class Figur {
   /** Eine Frisur aufsetzen. Sie bekommt dieselben Farben wie die Figur und hängt am Kopf */
   setzeAuf(F) {
     const { schaedel: [x, y, z, a, b, c] } = this.person, o = this.k.kopf.o, auf = new THREE.Matrix4().set(a, 0, 0, x - o.x, 0, b, 0, y - o.y, 0, 0, c, z - o.z, 0, 0, 0, 1);      // vom Raum des Schädels in den des Knochens
-    this.haarstoff = stoff({ bild: true, glanz: 0.22, person: { ...F.bilder, uTon: this.stoff.userData.eigen.uTon.value, uLid: 0 } }); const N = this.haar = new THREE.SkinnedMesh(F.netz, this.haarstoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = this.netz.boundingSphere; this.gruppe.add(N);
+    this.haarstoff = stoff({ glanz: 0.22, person: { ...F.bilder, uTon: this.stoff.userData.eigen.uTon.value, uLid: 0 } }); const N = this.haar = new THREE.SkinnedMesh(F.netz, this.haarstoff); N.customDepthMaterial = this.schatten; N.castShadow = N.receiveShadow = true; N.boundingSphere = this.netz.boundingSphere; this.gruppe.add(N);
     const Z = this.zopf = F.gelenke && new Zopf(F.gelenke.map(([v, w]) => V(x, y + v * b, z + w * c)), this), aufsFeld = new THREE.Matrix4().makeTranslation(o.x, o.y, o.z).multiply(auf); if (Z) this.gruppe.add(...Z.knochen);
     this.haarskelett = new THREE.Skeleton([this.k.kopf.b, ...(Z ? Z.knochen : [])], [auf, ...(Z ? Z.ruhe.slice(0, 3).map((r) => new THREE.Matrix4().makeTranslation(-r.x, -r.y, -r.z).multiply(aufsFeld)) : [])]); N.bind(this.haarskelett, new THREE.Matrix4()); this.spitzen = [...this.spitzen, ...F.spitzen.map((s) => s.clone().applyMatrix4(auf))]; this.hoch = o.y + Math.max(...this.spitzen.map((s) => s.y));
   }
@@ -616,5 +623,5 @@ export class Figur {
   raeume() { for (const m of [this.stoff, this.haarstoff, this.schatten, this.ding, this.skelett, this.haarskelett]) m?.dispose(); this.gruppe.removeFromParent(); }
 }
 /** Wie sich die Finger einer Person um Axt und Stein legen, wird nur einmal gerechnet */
-function griffe(P, arm) { const um = (r, o) => { const c = griffbei(r); return { c, ...griffUm(arm, c, FAUST.a, r, o) }; }; return P.griffe ||= { axt: um(0.0205, { d: [17, 52] }), axtoben: um(0.0195, { d: [17, 52] }), stein: griffUm(arm, STEIN.p, null, 0.043, { d: [10, 46], spreiz: [8, 2, -4, -10] }) }; }
+function griffe(P, arm) { return P.griffe ||= { axt: griffStiel(arm, DING.axt.r), axtoben: griffStiel(arm, DING.axtoben.r), stein: griffUm(arm, STEIN.p, null, 0.043, { d: [10, 46], spreiz: [8, 2, -4, -10] }) }; }
 

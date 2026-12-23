@@ -4,7 +4,7 @@ import { UHR } from '../gemeinsam/daten.js';
 import { dachFertig, enden } from '../gemeinsam/aktionen.js';
 import { niedrig, stufe } from '../gemeinsam/gelaende.js';
 import { gemach, waermeAn } from '../bild/anwaermen.js';
-import { BALKEN_VOR, Figur, Haende, TREFFER } from '../bild/figur.js';
+import { BALKEN_VOR, balkenlage, Figur, Haende, TREFFER } from '../bild/figur.js';
 import { Guete } from '../bild/guete.js';
 import { Himmel, fahrplan } from '../bild/himmel.js';
 import { Lager } from '../bild/lager.js';
@@ -93,11 +93,11 @@ export class Bild {
     const F = this.lager.feuer, hell = Math.max(...h.licht) + Math.max(...h.himmel), nacht = Math.min(1, Math.max(0, (1.9 - hell) / 0.9)), soll = 1 + 0.75 * nacht * (1 - Math.min(1, F.kraft * 1.4) * Math.max(0, 1 - auge.distanceTo(F.gruppe.position) / 12));
     this.pupille += (soll - this.pupille) * Math.min(1, dt * (soll < this.pupille ? 2.2 : 0.45)); h.belichtung *= this.pupille;
   }
-  /** Der Balken, den man selbst trägt: Das eigene Ende liegt vor einem in den Händen, das andere dort, wo es wirklich ist. ort: das eigene Ende, r: Richtung zum andern */
+  /** Der Balken, den man selbst trägt: Das eigene Ende liegt vor einem in den Händen, das andere dort, wo es wirklich ist. ort: wo man ihn fasst, r: Richtung zum andern Ende */
   balken(z, o, auge) {
-    const p = z.spieler[o.augen], s = p?.traegt && o.blick && z.stuecke[p.traegt.stueck]; if (!s) { this.packt = 0; return null; } this.packt = Math.min(1, this.packt + o.dt * 4.5); const w = this.kamera.rotation.y - Math.PI, a = Math.sin(w), c = Math.cos(w), B = BALKEN_VOR, meins = p.traegt.ende === 'a', e = enden(s)[meins ? 'b' : 'a'];
-    const ort = new THREE.Vector3(auge.x - a * B.z - c * B.x, auge.y + B.y, auge.z - c * B.z + a * B.x), r = new THREE.Vector3(e.x, e.y, e.z).sub(ort).normalize(), q = new THREE.Quaternion(...s.q), jetzt = V.copy(HOCH).applyQuaternion(q).multiplyScalar(meins ? -1 : 1);
-    return { stueck: p.traegt.stueck, k: this.packt, ort, r, mitte: ort.clone().addScaledVector(r, s.l / 2), q: new THREE.Quaternion().setFromUnitVectors(jetzt, r).multiply(q) };
+    const p = z.spieler[o.augen], s = p?.traegt && o.blick && z.stuecke[p.traegt.stueck]; if (!s) { this.packt = 0; return null; } this.packt = Math.min(1, this.packt + o.dt * 4.5); const w = this.kamera.rotation.y - Math.PI, a = Math.sin(w), c = Math.cos(w), B = BALKEN_VOR, meins = p.traegt.ende === 'a', e = enden(s)[meins ? 'b' : 'a'], g = Math.min(1, (o.blick.tempo || 0) / 2.4), f = o.blick.phase || 0, x = B.x + 0.007 * Math.cos(f) * g, y = B.y - 0.013 * Math.abs(Math.sin(f)) * g, vor = 0.010 * Math.sin(2 * f) * g - B.z;      // Beim Gehen schwingt er mit und zerrt bei jedem Schritt
+    const ort = new THREE.Vector3(auge.x + a * vor - c * x, auge.y + y, auge.z + c * vor + a * x), r = new THREE.Vector3(e.x, e.y, e.z).sub(ort).normalize(), q = new THREE.Quaternion(...s.q), jetzt = V.copy(HOCH).applyQuaternion(q).multiplyScalar(meins ? -1 : 1);
+    return { stueck: p.traegt.stueck, k: this.packt, ort, r, mitte: ort.clone().addScaledVector(r, s.l / 2 - balkenlage(a * r.z - c * r.x, -a * r.x - c * r.z).bis), q: new THREE.Quaternion().setFromUnitVectors(jetzt, r).multiply(q) };
   }
   leute(z, o, h) {
     const dt = o.dt, t = this.zeit, P = this.teilchen, G = this.gel.hoehe, L = niedrig(this.gel, z); for (const [id, f] of this.figuren) if (!z.spieler[id]) { this.szene.remove(f.gruppe); f.raeume?.(); this.figuren.delete(id); this.ansicht.delete(id); }
@@ -118,7 +118,7 @@ export class Bild {
   eigeneHaende(z, o, trag) {
     const H = this.haende, p = z.spieler[o.augen], an = !!p && !!o.blick && !o.schlaegt; H.gruppe.visible = an; if (!an) return; const b = o.blick, s = z.t - p.hieb, art = b.scheibe > 0 ? 'scheibe' : b.haelt || p.tut?.art, ziel = p.tut?.ziel; if (art === 'bohren') this.lager.feuer.stab.visible = false;      // Der Stab steckt in den eigenen Händen
     this.greift = Math.max(0, this.greift - o.dt / 0.42); const kleid = p.farbe + JSON.stringify(p.aussehen); if (H.kleid !== kleid) { H.kleid = kleid; H.kleide({ farbe: p.farbe, aussehen: p.aussehen }); }
-    H.bewege({ zeit: this.zeit, tempo: b.tempo, rennt: b.rennt, phase: b.phase, blickdreh: { x: b.dreh || 0, y: b.fall || 0 }, art, ziel, zeigt: b.scheibe, ort: this.arbeit(art, ziel, z), hieb: p.hieb > 0 && s < HIEB ? s / HIEB : -1, getroffen: p.hieb > 0 && s > HIEB * TREFFER ? Math.max(0, 1 - (s - HIEB * TREFFER) / 0.14) : 0, traegt: !!p.traegt, schleift: b.schleift, last: trag && { x: trag.ort.x, y: trag.ort.y, z: trag.ort.z, r: trag.r }, axt: p.axt, haelt: b.inHand, klinge: p.tasche.klinge, dreht: b.seite ? (b.seite === 'a' ? -1 : 1) : z.feuer.glut > 0.01, glut: z.feuer.glut, pustet: o.pustet?.[o.augen] || 0, kalt: Math.max(0, 1 - p.waerme / 45), greift: this.greift, liegt: p.liegt || p.um > z.t }, o.dt);
+    H.bewege({ zeit: this.zeit, tempo: b.tempo, rennt: b.rennt, phase: b.phase, blickdreh: { x: b.dreh || 0, y: b.fall || 0 }, art, ziel, zeigt: b.scheibe, ort: this.arbeit(art, ziel, z), hieb: p.hieb > 0 && s < HIEB ? s / HIEB : -1, getroffen: p.hieb > 0 && s > HIEB * TREFFER ? Math.max(0, 1 - (s - HIEB * TREFFER) / 0.14) : 0, traegt: !!p.traegt, last: trag && { x: trag.ort.x, y: trag.ort.y, z: trag.ort.z, r: trag.r }, axt: p.axt, haelt: b.inHand, klinge: p.tasche.klinge, dreht: b.seite ? (b.seite === 'a' ? -1 : 1) : z.feuer.glut > 0.01, glut: z.feuer.glut, pustet: o.pustet?.[o.augen] || 0, kalt: Math.max(0, 1 - p.waerme / 45), greift: this.greift, liegt: p.liegt || p.um > z.t }, o.dt);
   }
 }
 /** Ein Zustand, in dem alles vorkommt: gefällter und angeschlagener Baum, Balken, Dach, Feuer, die drei im Dunkeln, eine zweite Person. Kommt etwas mit neuem Material ins Spiel, gehört es auch hier hinein.

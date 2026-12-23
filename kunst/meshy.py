@@ -4,7 +4,7 @@
     OFFEN=<licht.npy> python -I kunst/meshy.py <datei.glb> <name>                  Ziel: SKARVAR_ZIEL oder web/kunst
     VORBILD=<andere.glb> …                                                         sitzen Hüfte und Knie falsch: von einer Figur mit demselben Körper nehmen
 
-Am Netz ändert sich fast nichts. Neu ist, woran es hängt: Jede Ecke kommt an die Knochen aus kunst/leute.py, und zu jedem Knochen gehört eine Matrix, die aus der Haltung von Meshy in seinen Raum führt.
+Am Netz ändert sich fast nichts. Neu ist, woran es hängt: Jede Ecke kommt an die Knochen aus kunst/skelett.json, und zu jedem Knochen gehört eine Matrix, die aus der Haltung von Meshy in seinen Raum führt.
 So passt jede Bewegung aus src/bild/figur.js zu jeder Person, und es braucht keine einzige gespeicherte Animation.
 Zeigen die Handflächen nach vorn (A-Haltung), dreht haende_neutral() zuerst die Unterarme, bis die Daumen vorn sind.
 Auf dem Bild sucht das Skript heraus, was Haut, Haar, Kittel und Tuch ist. Diese vier kann man im Spiel umfärben. Bei einer Glatze sind die Brauen das Haar, und ohne Halstuch ist die Borte, das Hemd oder das Schulterstück das Tuch.
@@ -214,9 +214,9 @@ def runde(G, fein=0.0012, grob=0.0036, mal=2):
     print('  gerundet: %d statt %d Dreiecke, %d Ecken' % (len(G.T), vorher, len(G.P)))
 
 
-def packe(G, mehr=1.6, raster=512):
+def packe(G, mehr=1.6, raster=512, spanne=(0.6, 1.0)):
     """Auf Gesichter schaut man, Hosenböden sieht niemand an: Die Stücke des Kopfs bekommen auf dem Bild mehr Platz, der Rest rückt zusammen.
-    Gibt eine Funktion zurück, die jedes Bild mit der alten Aufteilung in die neue bringt"""
+    spanne: So viel grösser oder kleiner als vorher darf der Rest werden. Gibt eine Funktion zurück, die jedes Bild mit der alten Aufteilung in die neue bringt"""
     n = G.farbe.shape[0]
     k = np.concatenate([G.T[:, [0, 1]], G.T[:, [1, 2]]])
     zahl, insel = connected_components(coo_matrix((np.ones(len(k)), k.T), (len(G.P),) * 2), directed=False)
@@ -247,8 +247,8 @@ def packe(G, mehr=1.6, raster=512):
             wo[i] = (V(x, y) + 1.5) / raster
         return s, wo
 
-    lo, hi, best = 0.6, 1.0, None
-    for _ in range(5):
+    (lo, hi), best = spanne, None
+    for _ in range(5 if hi < 2 else 8):
         m = (lo + hi) / 2
         e = lege(m)
         lo, hi, best = (m, hi, (m, *e)) if e else (lo, m, best)
@@ -548,9 +548,8 @@ def male(G, nr, k, offen):
 
 # ------------------------------------------------------------------ Knochen
 def meine():
-    """Die Knochen der eigenen Figur, aus leute.bin"""
-    b = open(os.path.join(HIER, '..', 'web', 'kunst', 'leute.bin'), 'rb').read()
-    return json.loads(b[8:8 + struct.unpack('<I', b[4:8])[0]])['skelette']
+    """Die Knochen der eigenen Figur. figur: vom Boden aus, arm: der rechte, das Handgelenk im Ursprung. n Name, e Eltern, o Ort (m), bei Fingern d Richtung, u oben, b so weit gebeugt (Grad), l Länge, r Dicke"""
+    return json.load(open(os.path.join(HIER, 'skelett.json'), encoding='utf8'))
 
 
 def matrix(R=np.eye(3), t=(0, 0, 0)):
@@ -1070,7 +1069,7 @@ def schreibe(pfad, G, S, B, W, orte, k, farben):
     lo, m = G.P.min(0), np.ptp(G.P, 0)
     auf4 = lambda b: b + b'\0' * (-len(b) % 4)
     b = b''.join(auf4(a.tobytes()) for a in (np.round((G.P - lo) / m * 65535).astype('<u2'), np.round(np.clip(G.N, -1, 1) * 127).astype('i1'), np.round(np.clip(G.U, 0, 1) * 65535).astype('<u2'), i.astype('u1'), g.astype('u1'), G.T.astype('<u2')))
-    kopf = {'e': len(G.P), 'i': int(G.T.size), 'min': [round(float(x), 6) for x in lo], 'mass': [round(float(x), 6) for x in m], 'gross': round(float(k), 6), 'skelette': S, 'orte': orte, 'farben': farben, **({'schaedel': schaedel(G, k), 'ruecken': [RUECKEN[0], RUECKEN[1] - RUECKEN[0], ruecken(G, k)]} if G.glatze else {}), 'quelle': 'Erzeugt mit Meshy (https://www.meshy.ai), fuer Skarvar angepasst. Im freien Tarif von Meshy: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/', 'ruhe': [[round(float(x), 6) for x in M[:3].ravel()] for M in B]}
+    kopf = {'e': len(G.P), 'i': int(G.T.size), 'min': [round(float(x), 6) for x in lo], 'mass': [round(float(x), 6) for x in m], 'gross': round(float(k), 6), 'skelette': S, 'orte': orte, 'farben': farben, **({'schaedel': schaedel(G, k), 'ruecken': [RUECKEN[0], RUECKEN[1] - RUECKEN[0], ruecken(G, k)]} if getattr(G, 'glatze', False) else {}), 'quelle': 'Erzeugt mit Meshy (https://www.meshy.ai), fuer Skarvar angepasst. Im freien Tarif von Meshy: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/', 'ruhe': [[round(float(x), 6) for x in M[:3].ravel()] for M in B]}
     kopf = json.dumps(kopf, separators=(',', ':')).encode()
     kopf += b' ' * (-len(kopf) % 4)
     open(pfad, 'wb').write(b'SKP1' + struct.pack('<I', len(kopf)) + kopf + b)

@@ -21,10 +21,10 @@ python3.11 -m venv .werkstatt/venv
 .werkstatt/venv/bin/pip install --extra-index-url https://download.blender.org/pypi/ 'bpy==5.0.1' 'numpy==1.26.4' pillow scipy
 .werkstatt/venv/bin/python kunst/kacheln.py [name] [--schau bild.png]    Kacheln
 .werkstatt/venv/bin/python kunst/modelle.py [Anfang des Namens …]        Bäume, Felsen, Lager, Werkzeug
-.werkstatt/venv/bin/python kunst/leute.py                                die eigenen Hände und das Skelett
 .werkstatt/venv/bin/python -I kunst/meshy_licht.py x.glb x.npy 1024 48   Person oder Frisur aus Meshy: zuerst die Schatten in den Falten,
 OFFEN=x.npy .werkstatt/venv/bin/python -I kunst/meshy.py x.glb <name>    danach die Person: Netz, Knochen und Farben,
 OFFEN=x.npy .werkstatt/venv/bin/python -I kunst/haar.py x.glb <name>     oder die Frisur: auf den Schädel passen, Farben
+.werkstatt/venv/bin/python -I kunst/hand.py x.glb                        die eigenen Hände aus einer Person
 node kunst/startbild.mjs                                                 Bild hinter der Startseite und Vorschau für verschickte Links
 node kunst/leute.mjs <Ordner> [Namen]                                    Leute und Hände in allen Haltungen ansehen
 node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschauen, ohne zu spielen
@@ -32,7 +32,7 @@ node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschau
 
 - **Kacheln:** je 512 × 512, Farbe, Relief und Höhe in einer Datei. Im Spiel liegen alle in zwei grossen Stapeln, darum braucht fast alles nur ein einziges Material und wirkt aus einem Guss.
 - **Reihenfolge der Kacheln:** `STOFF` in `kunst/netz.py` und `STOFFE` in `src/bild/kunst.js` müssen gleich sein. Neues nur hinten anhängen, dann `modelle.py` neu laufen lassen.
-- **Die Leute** kommen aus Meshy: kahl, eine GLB-Datei in T- oder A-Haltung mit Skelett («Smart Rig»), ohne Animationen. `kunst/meshy.py` hängt das Netz an die Knochen aus `kunst/leute.py`: Zu jedem Knochen gehört eine Matrix, die
+- **Die Leute** kommen aus Meshy: kahl, eine GLB-Datei in T- oder A-Haltung mit Skelett («Smart Rig»), ohne Animationen. `kunst/meshy.py` hängt das Netz an die Knochen aus `kunst/skelett.json`: Zu jedem Knochen gehört eine Matrix, die
   aus der Haltung von Meshy in seinen Raum führt. So passt jede Bewegung zu jeder Person. Gespeicherte Bewegungen gibt es keine: Gehen, Tragen, Bohren und Sitzen rechnet das Spiel laufend (`src/bild/figur.js`), darum liegen Füsse und
   Hände auch am Hang und am Balken richtig. Fehlen dem Skelett die Finger, findet das Skript sie selbst.
 - **Alle sind gleich gross.** Danach richtet sich die Höhe der Hüftgelenke. Sitzen sie bei einer Figur falsch, nimmt sie mit `VORBILD=<andere.glb>` Hüfte und Beine von einer anderen mit demselben Körper (bei 2 bis 4 ist das `mann1`).
@@ -42,8 +42,9 @@ node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschau
   erst das Spiel (`AUSWAHL`).
 - **Etwas Neues dazu:** die zwei Befehle oben, dann der Name in `PERSONEN` oder `FRISUREN` (`src/bild/figur.js`), hinten angehängt. Die GLB-Dateien liegen nur auf dem Rechner von Moritz (`.werkstatt/meshy/`).
 - **Geladen wird nur, was man sieht:** am Anfang die eigene Figur mit ihrer Frisur, der Rest erst, wenn man eine Figur gestaltet oder jemand dazukommt.
-- **Die eigenen Hände** modelliert `kunst/leute.py` mit dem Werkzeug aus `kunst/schnitzen.py`: Formen als Abstandsfunktionen, daraus wenige klare Flächen, dann von Hand bemalt. Ihre Bilder heissen `kachel-figur<n>.webp` und liegen hinter
-  den Kacheln im gleichen Stapel. Ändert sich ihre Zahl, `SEITEN` in `src/bild/kunst.js` anpassen. Ändern sich die Knochen, alle Personen neu rechnen. Beides prüft ein Test.
+- **Die eigenen Hände** kommen von `mann4`. `kunst/hand.py` nimmt von ihm die Form und zieht die Haut darüber neu: Aus der Nähe sieht man sonst Häute zwischen den Fingern und Streifen auf dem Handrücken. Hinter dem Handgelenk ist sie
+  rund geschlossen. Gespeichert ist die rechte Hand, die linke ist ihr Spiegelbild.
+- **Ändern sich die Knochen** (`kunst/skelett.json`), Personen und Hand neu rechnen. Ein Test prüft, ob alles zusammenpasst.
 - **Haut und Glanz** rechnet ein einziger Farbteil für Hände und Leute (`LEUTE` in `src/bild/stoff.js`): Das Licht läuft bei Haut weiter um die Rundung, Rot am weitesten, dazu Glanzpunkte von Sonne und Feuer und der gespiegelte Himmel.
   Auch die Augenlider malt er, dafür braucht es keine Knochen.
 - **Das Ergebnis** (`web/kunst/`) gehört ins Repo, denn beim Veröffentlichen gibt es kein Blender.

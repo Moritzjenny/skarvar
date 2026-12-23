@@ -2,21 +2,20 @@
 import * as THREE from 'three';
 import { gemach } from './anwaermen.js';
 import { felder } from './felder.js';
-/** Zuerst die Kacheln, Reihenfolge wie STOFF in kunst/netz.py, danach die gemalten Bilder der eigenen Hände (kunst/leute.py), so viele wie SEITEN */
-export const SEITEN = 2, STOFFE = ['pfad', 'moos', 'waldboden', 'fels', 'rinde', 'nadeln', 'tuch', 'holz', 'schnitt', 'blatt', 'fell', 'flint', ...Array.from({ length: SEITEN }, (_, i) => `figur${i}`)];
+/** Die Kacheln, Reihenfolge wie STOFF in kunst/netz.py */
+export const STOFFE = ['pfad', 'moos', 'waldboden', 'fels', 'rinde', 'nadeln', 'tuch', 'holz', 'schnitt', 'blatt', 'fell', 'flint'];
 const N = 512;
 
-/** Alle Kacheln liegen übereinander in zwei Texturen: Farbe, und Relief (Normale x, y, Höhe). So braucht der ganze Wald nur diese zwei.
- *  Bei den Händen steht statt der Höhe, wie offen eine Stelle ist, und im vierten Wert, wie viel sie von ihrer gemalten Farbe behält, egal welche Haut man wählt. Der vierte Wert ihrer Farbe sagt, wie glatt sie ist */
+/** Alle Kacheln liegen übereinander in zwei Texturen: Farbe, und Relief (Normale x, y, Höhe). So braucht der ganze Wald nur diese zwei */
 async function kacheln(pfad, stoffe, melde) {
   const f = new Uint8Array(N * N * 4 * stoffe.length), r = new Uint8Array(N * N * 4 * stoffe.length);
   await Promise.all(stoffe.map(async (name, lage) => {
     const b = await createImageBitmap(new Blob([await hole(`${pfad}kachel-${name}.webp`, melde)]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const figur = name.startsWith('figur'), felder = figur ? 6 : 4, c = document.createElement('canvas'); c.width = N; c.height = N * felder;
+    const c = document.createElement('canvas'); c.width = N; c.height = N * 4;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close();
-    const d = x.getImageData(0, 0, N, N * felder).data, o = N * N * 4 * lage, n = N * N * 4;
+    const d = x.getImageData(0, 0, N, N * 4).data, o = N * N * 4 * lage, n = N * N * 4;
     f.set(d.subarray(0, n), o);
-    for (let i = 0; i < n; i += 4) { r[o + i] = d[n + i]; r[o + i + 1] = d[2 * n + i]; r[o + i + 2] = d[3 * n + i]; r[o + i + 3] = figur ? d[4 * n + i] : 0; if (figur) f[o + i + 3] = d[5 * n + i]; }
+    for (let i = 0; i < n; i += 4) { r[o + i] = d[n + i]; r[o + i + 1] = d[2 * n + i]; r[o + i + 2] = d[3 * n + i]; }
   }));
   const textur = (d, farbe) => {
     const t = new THREE.DataArrayTexture(d, N, N, stoffe.length);
