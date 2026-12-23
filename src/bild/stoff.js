@@ -146,14 +146,14 @@ void RE_IndirectDiffuse_Lambert(const in vec3 irradiance,const in vec3 geometryP
 #define RE_Direct RE_Direct_Leute
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Lambert
 `;
-/** Vor dem Licht: Aus Art und Glätte werden die Werte für LEUTE. Augen (kb.a ist 1) sind nass und lassen kein Licht durch */
+/** Vor dem Licht: Aus Art und Glätte werden die Werte für LEUTE. Haut bleibt matt, sonst sieht sie eingeölt aus. Augen (kb.a ist 1) sind nass und lassen kein Licht durch */
 const LEUTE_VOR = /* glsl */`
 #ifdef PERSON
   float haut=km.x, strang=km.y, blank=0., stoffig=max(0.,1.-km.x-km.y)*step(glatt,.24);
 #else
   float haut=step(.5,vArt)*step(vArt,1.5)*(1.-kb.a), strang=step(1.5,vArt)*step(vArt,2.5), blank=step(3.5,vArt), stoffig=step(vArt,.5);
 #endif
-lHaut=haut; lWeit=.40*haut+.16*strang; lDuenn=vDuenn*haut; lGlatt=glatteNormale; lRau=max(.2,.95-.78*glatt); lGrund=mix(vec3(.034),diffuseColor.rgb*.95,blank); diffuseColor.rgb*=1.-.75*blank;
+lHaut=haut; lWeit=.40*haut+.16*strang; lDuenn=vDuenn*haut; lGlatt=glatteNormale; lRau=max(.2,.95-mix(.78,.34,haut)*glatt); lGrund=mix(vec3(.034-.012*haut),diffuseColor.rgb*.95,blank); diffuseColor.rgb*=1.-.75*blank;
 `;
 /** Nach dem Licht: der Glanz, der gespiegelte Himmel und auf Stoff ein feiner heller Flaum am Rand. Unten spiegelt sich der dunkle Wald */
 const LEUTE_NACH = /* glsl */`
