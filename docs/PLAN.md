@@ -6,7 +6,7 @@ Stand 23.12.2026. Jeder Schritt endet mit etwas, das Moritz im Browser ausprobie
 |---|---|---|
 | **1 Die erste Nacht, spielbar** ✓ | Einfache Formen, übers Netz und allein: aufwachen, Axt, Baum, Dach, Feuer, die Nacht überstehen | Macht der Kern Spass? |
 | **2 Die erste Nacht, wie im fertigen Spiel** (läuft) | **Vertical Slice** (Wunsch von Moritz, 22.12.2026): dieselben Minuten in endgültiger Qualität. Boden, Bäume, Felsen und Lager mit Texturen und Normalmaps, eigene Figur, Licht, Wetter, Ton | Spürt man die Stimmung, und läuft es flüssig? Will man weiterspielen? |
-| **3 Konten** (gebaut, Moritz probiert es aus) | Lager mit den eigenen Figuren und Welten, als Gast oder angemeldet. Allein anfangen, weiterspielen, später andere einladen | Findet man seine Sachen auf jedem Gerät wieder? |
+| **3 Konten** (gebaut, Moritz probiert es aus) | Login-Seite, Lager mit den eigenen Figuren und Welten, Admin-Seite. Allein anfangen, weiterspielen, später andere einladen | Findet man seine Sachen auf jedem Gerät wieder? |
 | **4 Gebiet 1** | Erzeugte Landschaft, mehrere Rätselorte, Hunger, Nacht, Wetter, dazu Fleiss: Werkzeugstufen, Können, seltene Funde, Verzierungen | Trägt es eine Stunde, und bleibt man freiwillig länger? |
 | **5 Gebiete 2 bis 5** | Eines nach dem anderen, jedes mit eigenem Handwerk und Hindernis | |
 
@@ -21,7 +21,7 @@ Koop ist der Kern, aber alles geht auch allein: Jeder Schritt wird allein und zu
 
 ## Bis wann es welche Antwort braucht
 
-- **Bevor man Konten anlegen kann:** Wer steht als verantwortlich auf der Seite zum Datenschutz, und unter welcher Mailadresse? Bis dahin spielt man als Gast, alles andere geht schon.
+- **Bevor die Login-Seite live geht:** Wer steht als verantwortlich auf der Seite zum Datenschutz, und unter welcher Mailadresse? Und mit welcher Adresse kommt Moritz auf die Admin-Seite?
 - **Schritt 4:** Behält eine Figur ihre Ausrüstung, wenn sie in eine andere Welt geht? Heute hat jede Welt ihre eigenen Taschen.
 - **Schritt 4:** Was passiert, wenn man stirbt? Vorschlag: Man erwacht im Zelt, die Fracht liegt noch dort, wo man sie verloren hat.
 - **Schritt 4:** Gibt es Gegner? Vorschlag: Tiere, die sich wie Tiere verhalten, und etwas, das man nachts nur hört.

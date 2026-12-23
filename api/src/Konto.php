@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Skarvar;
 
 /**
- * Konten: anlegen, Adresse bestätigen, anmelden, neues Kennwort. Wer sich nicht anmeldet, spielt mit einem Gastkonto, das nur an diesem Browser hängt.
+ * Konten: anlegen, Adresse bestätigen, anmelden, neues Kennwort. Ohne Konto kommt man nicht ins Spiel.
+ * Bis zum 23.12.2026 gab es Gastkonten, die nur an einem Browser hingen. Wer noch eines hat, nimmt Figuren und Welten beim Anmelden mit.
  * Im Cookie steht nur ein Zufallswert, in der Datenbank nur dessen Fingerabdruck. Gegen Raten und Mailfluten gibt es Bremsen.
  */
 final class Konto
@@ -17,12 +18,12 @@ final class Konto
     private ?array $wer = null;
     private bool $gefragt = false;
 
-    /** kosten: wie viel Arbeit im Fingerabdruck eines Kennworts steckt. Weniger nur zum Testen */
-    public function __construct(private readonly Db $db, private readonly Mail $mail, private readonly Bremse $bremse, private readonly string $seite, private readonly int $kosten = 12)
+    /** admins: Adressen, die auf die Admin-Seite dürfen. kosten: wie viel Arbeit im Fingerabdruck eines Kennworts steckt. Weniger nur zum Testen */
+    public function __construct(private readonly Db $db, private readonly Mail $mail, private readonly Bremse $bremse, private readonly string $seite, private readonly array $admins = [], private readonly int $kosten = 12)
     {
     }
 
-    /** Wer ist angemeldet? */
+    /** Wer ist angemeldet? Kann auch noch ein altes Gastkonto sein */
     public function wer(): ?array
     {
         if ($this->gefragt) {
@@ -51,18 +52,26 @@ final class Konto
         if (Http::art() !== 'GET') {
             Http::nurVonUns();
         }
-        return (int) ($this->wer()['id'] ?? throw new Fehler(401, 'Bitte melde dich an.'));
+        $k = $this->wer();
+        if (!$k || $k['stand'] !== 'aktiv') {
+            throw new Fehler(401, 'Bitte melde dich an.');
+        }
+        return (int) $k['id'];
     }
 
-    /** Ohne Anmeldung spielen */
-    public function gast(): void
+    /** Darf dieses Konto auf die Admin-Seite? Die Adresse ist bestätigt, sonst wäre das Konto nicht aktiv */
+    public function istAdmin(): bool
     {
-        Http::nurVonUns();
-        if ($this->wer()) {
-            return;
+        $k = $this->wer();
+        return $k !== null && $k['stand'] === 'aktiv' && in_array($k['mail'], array_map(fn ($m) => mb_strtolower(trim((string) $m)), $this->admins), true);
+    }
+
+    public function nurAdmin(): void
+    {
+        $this->ich();
+        if (!$this->istAdmin()) {
+            throw new Fehler(403, 'Dieses Konto darf hier nicht hinein.');
         }
-        $this->bremse->zaehle('gast:' . Http::woher(), 40, 86400, 'Von hier kamen heute schon sehr viele Gäste. Leg bitte ein Konto an.');
-        $this->beginne($this->db->neu('konten', ['stand' => 'gast', 'angelegt' => Http::jetzt(), 'zuletzt' => Http::jetzt()]));
     }
 
     public function anlegen(array $d): void
@@ -78,7 +87,7 @@ final class Konto
         $this->bremse->zaehle('mails', 60, 3600);
         $da = $this->db->eine('SELECT * FROM konten WHERE mail = ?', [$mail]);
         if ($da && $da['stand'] !== 'wartet') {      // Auf der Seite verraten wir nicht, wer ein Konto hat. Nur wem die Adresse gehört, erfährt es
-            $this->mail->schicke($mail, 'Du hast schon ein Konto', "Hallo\n\nJemand (wahrscheinlich du) wollte mit dieser Adresse ein Konto bei Skarvar anlegen. Du hast aber schon eines.\n\nHier meldest du dich an:\n{$this->seite}/\n\nKennwort vergessen? Dort gibt es auch ein neues.\n\nWarst du das nicht, kannst du diese Mail vergessen.\n");
+            $this->mail->schicke($mail, 'Du hast schon ein Konto', "Hallo\n\nJemand (wahrscheinlich du) wollte mit dieser Adresse ein Konto bei Skarvar anlegen. Du hast aber schon eines.\n\nHier meldest du dich an:\n{$this->seite}/login/\n\nKennwort vergessen? Dort gibt es auch ein neues.\n\nWarst du das nicht, kannst du diese Mail vergessen.\n");
             return;
         }
         $id = $da['id'] ?? $this->db->neu('konten', ['mail' => $mail, 'kennwort' => $hash, 'stand' => 'wartet', 'angelegt' => Http::jetzt(), 'zuletzt' => Http::jetzt()]);
@@ -158,12 +167,12 @@ final class Konto
         $this->beginne($id);
     }
 
-    /** Löscht das Konto mit allen Figuren und Welten. Das Kennwort wird nochmals verlangt, ein Gast hat keines */
+    /** Löscht das Konto mit allen Figuren und Welten. Das Kennwort wird nochmals verlangt */
     public function loeschen(array $d): void
     {
         $id = $this->ich();
         $this->bremse->pruefe('sicher:' . $id, 8, 900);
-        if ($this->wer['stand'] !== 'gast' && !password_verify(is_string($d['kennwort'] ?? null) ? $d['kennwort'] : '', $this->wer['kennwort'])) {
+        if (!password_verify(is_string($d['kennwort'] ?? null) ? $d['kennwort'] : '', $this->wer['kennwort'])) {
             $this->bremse->merke('sicher:' . $id);
             throw new Fehler(422, 'Das Kennwort stimmt nicht.');
         }
@@ -235,7 +244,7 @@ final class Konto
         $this->db->tu('DELETE FROM links WHERE konto_id = ? AND zweck = ?', [$konto, $zweck]);      // nur der neuste gilt
         $m = bin2hex(random_bytes(32));
         $this->db->neu('links', ['konto_id' => $konto, 'zweck' => $zweck, 'marke' => hash('sha256', $m), 'bis' => Http::jetzt($dauer)]);
-        return "{$this->seite}/#$zweck=$m";      // hinter dem #, so steht er in keinem Protokoll
+        return "{$this->seite}/login/#$zweck=$m";      // hinter dem #, so steht er in keinem Protokoll
     }
 
     private function einloesen(mixed $m, string $zweck): ?int

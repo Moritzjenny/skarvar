@@ -98,4 +98,5 @@ jobs:
           grep -qxF "ok $(cat paket/version)" gesund
           mkdir web && tar -xzf paket/web.tgz -C web
           curl -fsS --retry 5 --retry-all-errors https://skarvar.com/ | cmp - web/index.html
+          for s in login admin datenschutz; do curl -fsS --retry 5 --retry-all-errors "https://skarvar.com/$s/" | cmp - "web/$s/index.html"; done
           curl -fsS --retry 5 --retry-all-errors https://skarvar.com/api/gesund | grep -qF '"ok":true'

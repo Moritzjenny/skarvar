@@ -141,8 +141,12 @@ Zugangsdaten und Adressen von Konten gehören nie ins Repo.
 
 Eine PHP-Schnittstelle (`api/`) mit eigener Datenbank bei Hostpoint, unter derselben Adresse wie die Seite (`skarvar.com/api`). Getrennt von Symptoms, denn dort liegen Gesundheitsdaten.
 
-- **Alles gehört einem Konto:** bis zu vier Figuren (Name, Aussehen) und die eigenen Welten. Ohne Anmeldung ist es ein Gastkonto, das nur an diesem Browser hängt. Es entsteht erst mit der ersten Figur.
-  Wer sich später anmeldet, nimmt Figuren und Welten mit. So gibt es im Spiel nur einen Weg statt zwei.
+- **Alles gehört einem Konto:** bis zu vier Figuren (Name, Aussehen) und die eigenen Welten. Ohne Anmeldung kommt man nicht ins Spiel (Wunsch von Moritz, 23.12.2026).
+- **Login-Seite** (`web/login/`): `skarvar.com` schickt ohne Anmeldung sofort dorthin, noch bevor etwas vom Spiel lädt. Dafür merkt sich der Browser nur «hier ist jemand angemeldet» (`skarvar-drin`), ob es stimmt, prüft der Server.
+  Dort steht alles zu Anmelden, Registrieren und Kennwort, auch die Links aus den Mails führen dorthin. Eine Einladung (`skarvar.com/#ABCDEF`) bleibt bis nach dem Registrieren erhalten.
+- **Admin-Seite** (`web/admin/`, `api/src/Leitung.php`): wer gerade spielt, Spielzeit, Besuche, Figuren und Welten je Konto. Hinein kommt nur, wessen Adresse unter `admins` in der `config.php` steht. Beim Spielen meldet sich der Browser
+  jede Minute (`puls`), daraus entsteht die Spielzeit je Tag. Was dort steht, muss auch auf der Seite zum Datenschutz stehen (`web/datenschutz/`).
+- **Gastkonten** von früher zeigen auf der Login-Seite noch, was da ist. Wer sich damit registriert oder anmeldet, nimmt Figuren und Welten mit.
 - **Eine Welt** ist ein Spielstand (`src/gemeinsam/stand.js`): der Startwert des Waldes und was sich seither verändert hat, wenige KB. Darin steht auch, was jede Figur dort bei sich hat und wo sie zuletzt war.
 - **Allein** rechnet der Browser und sichert alle 20 Sekunden, bei jeder Pause und beim Weggehen. Öffnet man dieselbe Welt in einem zweiten Fenster, hört das erste auf.
 - **Geteilt** bekommt sie einen Code mit sechs Buchstaben, das geht im Lager und mitten im Spiel. Ab dann rechnet und sichert nur noch der Spielserver. Er holt und legt den Stand über die Schnittstelle, mit einem Geheimnis,
@@ -154,4 +158,4 @@ Eine PHP-Schnittstelle (`api/`) mit eigener Datenbank bei Hostpoint, unter derse
 - **Am eigenen Rechner** startet `npm run dev` das alles mit (braucht PHP) und zeigt die Mails im Fenster. Daten liegen in `build/konten`.
 
 **Einrichten, einmal von Hand:** `api/config.php` auf dem Webserver nach der Vorlage `api/config.beispiel.php`, dazu dasselbe Geheimnis auf dem Spielserver in `/etc/skarvar.env` (`SKARVAR_GEHEIM=…`, lesbar nur für root).
-Die Tabellen legt die Schnittstelle beim ersten Aufruf selbst an. `https://skarvar.com/api/gesund` sagt, ob sie läuft. Mit `'offen' => false` kann man nur als Gast spielen.
+Die Tabellen legt die Schnittstelle beim ersten Aufruf selbst an. `https://skarvar.com/api/gesund` sagt, ob sie läuft. Mit `'offen' => false` kann sich niemand neu registrieren. Am einfachsten geht das alles mit `betrieb/konten.sh`.

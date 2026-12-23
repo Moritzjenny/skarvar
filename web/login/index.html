@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skarvar: Anmelden</title>
+<meta name="description" content="Nordisches Survival im Browser, allein oder zusammen. Du erwachst in einem Zelt, hast nichts, und musst nach Hause.">
+<meta name="theme-color" content="#24282b">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/portal.css">
+</head>
+<body class="tor">
+<header id="held"><h1><picture><source media="(max-width: 700px)" srcset="/login/titelbild-klein.webp"><img src="/login/titelbild.webp" width="1832" height="858" alt="Skarvar" fetchpriority="high"></picture></h1></header>
+<main>
+  <form id="blatt" class="karte schmal" hidden>
+    <p id="satz" hidden>Jemand hat dich eingeladen und wartet im Wald auf dich.</p>
+    <h2></h2>
+    <p id="dazu" class="blass"></p>
+    <label>E-Mail<input name="mail" type="email" autocomplete="username" required maxlength="190"></label>
+    <label>Kennwort<input name="kennwort" type="password" autocomplete="current-password" required maxlength="72"><small>Mindestens zehn Zeichen</small></label>
+    <input name="webseite" class="falle" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="meldung" role="status"></p>
+    <button class="knopf" type="submit"></button>
+    <div class="weiter"></div>
+  </form>
+  <section id="spiel">
+    <p>Du erwachst in einem Zelt, das nicht dir gehört. Du hast nichts, und du musst nach Hause.<br>Allein oder zusammen, direkt im Browser.</p>
+    <p class="ohnemaus">Zum Spielen brauchst du Tastatur und Maus. Am Handy geht es noch nicht.</p>
+    <div>
+      <figure><img src="/login/spiel-feuer.webp" width="960" height="540" loading="lazy" alt="Nacht im Wald: Zwei Leute sitzen an einem grossen Feuer"><figcaption>Bring die erste Nacht hinter dich</figcaption></figure>
+      <figure><img src="/login/spiel-balken.webp" width="960" height="540" loading="lazy" alt="Morgen im Nebel: Zwei Leute tragen einen Balken durch den Wald"><figcaption>Zu zweit trägt es sich leichter</figcaption></figure>
+      <figure><img src="/login/spiel-tor.webp" width="960" height="540" loading="lazy" alt="Zwei Torsteine mit leuchtendem Bogen am Ende des Weges"><figcaption>Finde den Weg nach Hause</figcaption></figure>
+    </div>
+  </section>
+</main>
+<footer class="fuss"><a href="/datenschutz/">Datenschutz</a></footer>
+<noscript>Skarvar braucht JavaScript.</noscript>
+<script type="module" src="/login/login.js"></script>
+</body>
+</html>

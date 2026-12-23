@@ -1,5 +1,5 @@
 // Verbindet alles: das Lager vor dem Spiel, die Welt, Handgriffe, was passiert, Szenen. Hilfen zum Testen in der Adresse:
-//   ?zwei      ohne Konto mit zwei Figuren, Tab wechselt      ?allein   ohne Konto mit einer Figur
+//   ?zwei      ohne Konto mit zwei Figuren, Tab wechselt      ?allein   ohne Konto mit einer Figur (beide nicht auf skarvar.com, dort muss man sich anmelden)
 //   ?wald=12   neue Welten bekommen diesen Wald               ?probe    öffnet globalThis.S für die Browserprobe, ohne Ton
 //   ?probe&selten   spielt in vollem Tempo, zeichnet aber nur auf Bestellung (S.male = so viele Bilder) und sonst alle fünf Sekunden: für Rechner ohne Grafikkarte
 import { BAUM, UHR } from '../gemeinsam/daten.js';
@@ -16,7 +16,7 @@ import { Fern, Nah, pruefeServer } from './netz.js';
 import { Steuerung } from './steuerung.js';
 import { ANKUNFT, SCHLUSSKARTE, WACHZEIT, WIEDER, ankunftSatz, erwachen, freieSicht, kameraStart, kulisse, lider, schlussSatz, schlussfahrt, wachSatz } from './szenen.js';
 import { Ton } from './ton.js';
-const $ = (s) => document.querySelector(s), frage = new URLSearchParams(location.search), PROBE = frage.has('probe'), SCHLICHT = frage.has('zwei') || frage.has('allein'), WALD = +(frage.get('wald') || 0);
+const $ = (s) => document.querySelector(s), frage = new URLSearchParams(location.search), PROBE = frage.has('probe'), SCHLICHT = location.hostname !== 'skarvar.com' && (frage.has('zwei') || frage.has('allein')), WALD = +(frage.get('wald') || 0);
 /** lage: start | erwachen | ankommen | wieder | spiel | erfroren | schluss. ich: wo die eigene Figur steht. haelt: der Handgriff, der gerade dauert */
 const S = { lage: 'start', netz: null, zeit: 0, seit: 0, ich: null, aktion: null, haelt: null, wieder: 0, fest: 0, pause: false, schwarz: 1, schwarzZiel: 0, bekannt: new Set(), bilder: [], selten: PROBE && frage.has('selten'), male: 0, malen: 0, offen: 0, geladen: 0, da: false, ueber: 0, vor: 0, nah: 0, mitte: 0, spaeter: [] };
 
@@ -42,8 +42,10 @@ async function betritt({ ich, welt = null }) {
   ton.start(); if (!S.da) { lager.melde('Gleich geht es los.'); await kunstDa; } lager.melde('Der Wald wächst …');      // Erst der Wald, dann die Welt: Sonst verginge der Tag, während man noch auf den Balken schaut
   const mehr = { stand: (text) => rufe(text), vorbei: verlasse }, o = welt && (await konto.oeffne(welt)), netz = o?.code ? await new Fern(mehr).beginne(ich, o.code) : await new Nah({ ...mehr, name: welt?.name, lege: welt && ((d, eilig) => konto.sichere(welt, o.lauf, d, eilig)), zwei: frage.has('zwei') }).beginne(ich, WALD || 7, o && JSON.parse(o.stand));
   Object.assign(S, { netz, ichBin: ich, welt, schwarz: 1 }); merkeCode(netz.code); $('#schwarz').style.opacity = 1; $('#start').hidden = true; await new Promise((f) => setTimeout(f, 30));      // erst schwarz, dann bauen: Das dauert einen Augenblick
-  if (bild.gel !== netz.gel) bild.baue(netz.gel); bild.leereLeute(); S.bekannt = new Set(Object.keys(netz.z.spieler)); anzeige.beginne(); S.hinweis = welt || SCHLICHT ? '' : 'Du spielst ohne Konto. Gesichert wird nichts.'; anfang();
+  if (bild.gel !== netz.gel) bild.baue(netz.gel); bild.leereLeute(); S.bekannt = new Set(Object.keys(netz.z.spieler)); anzeige.beginne(); S.hinweis = welt || SCHLICHT ? '' : 'Die Konten antworten gerade nicht. Gesichert wird nichts.'; zaehle(); anfang();
 }
+/** Wer spielt, wird gezählt. In der Pause und in einem versteckten Fenster nicht */
+const zaehle = () => { if (S.netz && S.welt && !S.pause && !document.hidden) konto.puls(S.ichBin, S.welt); }; setInterval(zaehle, 60000);
 /** Mit dem Code in der Adresse findet man nach dem Neuladen gleich wieder zu den anderen */
 const merkeCode = (code) => history.replaceState(null, '', `${location.pathname}${location.search}${code ? `#${code}` : ''}`);
 async function verlasse(text = '') {

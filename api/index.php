@@ -13,10 +13,11 @@ use Skarvar\Db;
 use Skarvar\Fehler;
 use Skarvar\Http;
 use Skarvar\Konto;
+use Skarvar\Leitung;
 use Skarvar\Mail;
 use Skarvar\Welten;
 
-foreach (['Http', 'Db', 'Bremse', 'Mail', 'Konto', 'Welten'] as $k) {
+foreach (['Http', 'Db', 'Bremse', 'Mail', 'Konto', 'Welten', 'Leitung'] as $k) {
     require __DIR__ . "/src/$k.php";
 }
 date_default_timezone_set('UTC');
@@ -38,15 +39,16 @@ $c = require $datei;
 $db = new Db($c['db']);
 $db->richteEin();
 $bremse = new Bremse($db);
-$konto = new Konto($db, new Mail($c['mail']), $bremse, $c['seite'], $c['kosten'] ?? 12);
+$konto = new Konto($db, new Mail($c['mail']), $bremse, $c['seite'], $c['admins'] ?? [], $c['kosten'] ?? 12);
 $welten = new Welten($db, $bremse);
+$leitung = new Leitung($db);
 $weg = Http::weg();
 $wohin = Http::art() . ' ' . implode('/', array_map(fn ($t) => ctype_digit($t) ? '#' : $t, $weg));
 $nr = (int) ($weg[1] ?? 0);
-/** Kann man ein Konto anlegen? Als Gast spielen geht immer */
+/** Kann man ein Konto anlegen? Ohne Konto kommt man nicht ins Spiel */
 $offen = ($c['offen'] ?? false) === true;
 /** Was der Browser am Anfang sehen will: das Konto mit Figuren und Welten */
-$lager = fn () => ['offen' => $offen] + (($k = $konto->wer()) ? ['konto' => ['mail' => $k['mail'], 'gast' => $k['stand'] === 'gast']] + $welten->lager((int) $k['id']) : ['konto' => null]);
+$lager = fn () => ['offen' => $offen] + (($k = $konto->wer()) ? ['konto' => ['mail' => $k['mail'], 'gast' => $k['stand'] === 'gast', 'admin' => $konto->istAdmin()]] + $welten->lager((int) $k['id']) : ['konto' => null]);
 
 if ($weg && $weg[0] === 'spiel') {      // Nur der Spielserver, mit dem gemeinsamen Geheimnis
     if (strlen($c['geheim'] ?? '') < 32 || !hash_equals($c['geheim'], (string) ($_SERVER['HTTP_X_SKARVAR_SPIEL'] ?? ''))) {
@@ -64,9 +66,6 @@ switch ($wohin) {
     case 'GET gesund':
         Http::json(['ok' => true, 'fassung' => (int) $db->wert("SELECT v FROM meta WHERE k = 'fassung'")]);
     case 'GET ich':
-        Http::json($lager());
-    case 'POST gast':
-        $konto->gast();
         Http::json($lager());
     case 'POST anlegen':
         $offen || throw new Fehler(403, 'Konten kann man hier noch nicht anlegen.');
@@ -90,6 +89,13 @@ switch ($wohin) {
     case 'POST loeschen':
         $konto->loeschen(Http::daten());
         Http::json(['konto' => null]);
+
+    case 'POST puls':
+        $leitung->puls($konto->ich(), Http::daten());
+        Http::json(['ok' => true]);
+    case 'GET admin':
+        $konto->nurAdmin();
+        Http::json($leitung->bericht());
 
     case 'POST figuren':
         Http::json(['figuren' => $welten->figur($konto->ich(), null, Http::daten())]);

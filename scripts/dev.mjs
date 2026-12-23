@@ -2,7 +2,7 @@
 // Baut bei jeder Änderung im Browserteil neu. Ändern sich die Regeln, neu starten. Konten, Figuren und Welten liegen in build/konten (dafür braucht es PHP), Mails erscheinen hier im Fenster.
 import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +11,8 @@ import { baueWeb } from './bau.mjs';
 import { lagerhaus, starte } from '../server/server.mjs';
 const W = resolve(dirname(fileURLToPath(import.meta.url)), '..'), TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json', '.woff2': 'font/woff2' };
 
-/** Liefert die gebaute Webseite aus */
-export const liefere = (web) => async (q, a) => { const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^([/\\.])+/, '') || 'index.html'; try { const d = await readFile(join(web, p)); a.writeHead(200, { 'Content-Type': TYP[extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); a.end(d); } catch { a.writeHead(404); a.end('gibt es nicht'); } };
+/** Liefert die gebaute Webseite aus. Ein Ordner zeigt seine index.html, ohne Schrägstrich am Schluss führt die Adresse dorthin, wie beim Apache */
+export const liefere = (web) => async (q, a) => { const w = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (/^\/(\w+)$/.test(w) && existsSync(join(web, w, 'index.html'))) { a.writeHead(301, { Location: `${w}/` }); return a.end(); } const p = normalize(w.replace(/\/$/, '/index.html')).replace(/^([/\\.])+/, ''); try { const d = await readFile(join(web, p)); a.writeHead(200, { 'Content-Type': TYP[extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); a.end(d); } catch { a.writeHead(404); a.end('gibt es nicht'); } };
 /** Reicht eine Anfrage an die Schnittstelle für Konten weiter */
 export const leite = (api) => (q, a) => { const nein = () => { if (!a.headersSent) a.writeHead(503, { 'Content-Type': 'application/json' }); a.end('{"fehler":"Konten gehen hier gerade nicht."}'); }; if (!api) return nein(); q.pipe(request(api.adresse + q.url, { method: q.method, headers: q.headers }, (b) => { a.writeHead(b.statusCode, b.headers); b.pipe(a); }).on('error', nein)); };
 /** Webseite, Konten und Spielserver zusammen auf einem Port. api: die laufende Schnittstelle (api.mjs). Ohne sie gibt es keine Konten und keine geteilten Welten */

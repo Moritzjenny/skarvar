@@ -12,7 +12,7 @@ use PDO;
  */
 final class Db
 {
-    private const FASSUNG = 1;
+    private const FASSUNG = 2;
 
     public readonly PDO $pdo;
     public readonly bool $maria;
@@ -80,27 +80,54 @@ final class Db
                 $this->pdo->exec($s);
             }
         }
-        // Nächster Schritt: if ($da < 2) { … }
+        if ($da < 2) {
+            foreach ($this->schritt2() as $s) {
+                $this->pdo->exec($s);
+            }
+        }
+        // Nächster Schritt: if ($da < 3) { … }
         if (!$this->tu("UPDATE meta SET v = ? WHERE k = 'fassung'", [(string) self::FASSUNG]) && $this->wert("SELECT v FROM meta WHERE k = 'fassung'") === null) {
             $this->neu('meta', ['k' => 'fassung', 'v' => (string) self::FASSUNG]);
         }
+    }
+
+    /** Eine Spalte, die auf eine andere Tabelle zeigt. MariaDB beachtet Verweise nur als eigene Zeile */
+    private function gehoert(string $spalte, string $tabelle): string
+    {
+        return "$spalte " . ($this->maria ? "INT UNSIGNED NOT NULL, FOREIGN KEY ($spalte)" : 'INTEGER NOT NULL') . " REFERENCES $tabelle(id) ON DELETE CASCADE";
+    }
+
+    private function ende(): string
+    {
+        return $this->maria ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
+    }
+
+    /** Für die Admin-Seite: wer gerade spielt und wie lange an welchem Tag. @return string[] */
+    private function schritt2(): array
+    {
+        $zahl = $this->maria ? 'INT UNSIGNED' : 'INTEGER';
+        $zeit = $this->maria ? 'DATETIME' : 'TEXT';
+        $konto = $this->gehoert('konto_id', 'konten');
+        $ende = $this->ende();
+        return [
+            // Eine Zeile je Konto. figur_id und welt_id zeigen, wo jemand zuletzt war, auch wenn es das nicht mehr gibt
+            "CREATE TABLE IF NOT EXISTS puls ($konto, zuletzt $zeit NOT NULL, figur_id $zahl NULL, welt_id $zahl NULL, PRIMARY KEY (konto_id))$ende",
+            "CREATE TABLE IF NOT EXISTS tage ($konto, tag CHAR(10) NOT NULL, sekunden $zahl NOT NULL, besuche $zahl NOT NULL, PRIMARY KEY (konto_id, tag))$ende",
+        ];
     }
 
     /** @return string[] */
     private function schritt1(): array
     {
         $id = $this->maria ? 'id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'id INTEGER PRIMARY KEY AUTOINCREMENT';
-        $zahl = $this->maria ? 'INT UNSIGNED' : 'INTEGER';
         $zeit = $this->maria ? 'DATETIME' : 'TEXT';
         $lang = $this->maria ? 'MEDIUMTEXT' : 'TEXT';
-        $ende = $this->maria ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
-        // MariaDB beachtet Verweise nur als eigene Zeile
-        $gehoert = fn (string $spalte, string $tabelle) => "$spalte $zahl NOT NULL" . ($this->maria ? ", FOREIGN KEY ($spalte)" : '') . " REFERENCES $tabelle(id) ON DELETE CASCADE";
-        $konto = $gehoert('konto_id', 'konten');
-        $welt = $gehoert('welt_id', 'welten');
+        $ende = $this->ende();
+        $konto = $this->gehoert('konto_id', 'konten');
+        $welt = $this->gehoert('welt_id', 'welten');
         return [
             "CREATE TABLE IF NOT EXISTS meta (k VARCHAR(64) NOT NULL PRIMARY KEY, v TEXT NOT NULL)$ende",
-            // stand: gast (hängt nur an einem Browser, ohne Adresse) | wartet (Adresse noch nicht bestätigt) | aktiv | gesperrt
+            // stand: gast (aus der Zeit vor der Login-Seite, hängt nur an einem Browser) | wartet (Adresse noch nicht bestätigt) | aktiv | gesperrt
             "CREATE TABLE IF NOT EXISTS konten ($id, mail VARCHAR(190) NULL UNIQUE, kennwort VARCHAR(255) NOT NULL DEFAULT '', stand VARCHAR(12) NOT NULL, angelegt $zeit NOT NULL, zuletzt $zeit NOT NULL)$ende",
             // Angemeldet bleiben. Vom Wert im Cookie liegt nur der Fingerabdruck hier
             "CREATE TABLE IF NOT EXISTS sitzungen ($id, $konto, marke CHAR(64) NOT NULL UNIQUE, zuletzt $zeit NOT NULL, bis $zeit NOT NULL)$ende",

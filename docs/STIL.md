@@ -104,6 +104,7 @@ Die letzte Farbe jeder Reihe ist das warme oder helle Licht und nimmt nur wenige
 ## Schrift und Startseite
 
 - **Lora** (kräftig) für Titel, **DM Sans** für Text, **DM Mono** für Codes und Zahlen. Alle drei sind frei (Open Font License) und dürfen mit ins Repo.
+- **Login-Seite:** das Titelbild von Moritz (23.12.2026, `web/login/titelbild.webp`) in voller Breite, darunter die helle Karte und drei Bilder aus dem Spiel. Ändert sich das Aussehen des Spiels stark, die drei Bilder neu machen (`kunst/schau.mjs tor`, `kunst/leute.mjs amfeuer traegt`).
 - Papier `#faf6ec`, Tinte `#182e2c`, Rostrot `#9f3923`, Gold `#fed49b`.
 
 ## Im Browser

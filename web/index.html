@@ -14,6 +14,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/spiel.css">
+<script>
+// Ohne Anmeldung geht es zuerst auf die Login-Seite, noch bevor etwas vom Spiel lädt. Ob sie noch gilt, prüft danach der Server. ?zwei und ?allein sind zum Testen und gelten nur am eigenen Rechner
+try { if (!localStorage.getItem('skarvar-drin') && (location.hostname === 'skarvar.com' || !/[?&](zwei|allein)\b/.test(location.search))) location.replace('/login/' + location.hash); } catch { /* ohne Speicher merkt es das Spiel selbst */ }
+</script>
 </head>
 <body>
 <canvas id="bild"></canvas>
@@ -23,16 +27,13 @@
   <section id="titel">
     <p class="satz">Ein Zelt, das nicht dir gehört. Eine halbe Scheibe in der Hand. Und irgendwo ein Zuhause.</p>
     <p class="ohnemaus">Zum Spielen brauchst du Tastatur und Maus. Am Handy geht es noch nicht.</p>
-    <div class="reihe"><button id="spielen" type="button">Spielen</button><button id="anmelden" class="matt" type="button" hidden>Anmelden</button></div>
-    <p class="klein" id="titeltext">Du kannst sofort losspielen, auch ohne Konto. Allein geht alles, zu zweit geht es leichter.</p>
+    <div class="reihe"><button id="spielen" type="button">Spielen</button></div>
+    <p class="klein" id="titeltext">Allein geht alles, zu zweit geht es leichter.</p>
   </section>
-  <form id="anmeldung" hidden>
-    <h2></h2><p></p>
-    <label>E-Mail<input name="mail" type="email" autocomplete="username" required maxlength="190"></label>
-    <label>Kennwort<input name="kennwort" type="password" autocomplete="current-password" required maxlength="72"><small>Mindestens zehn Zeichen</small></label>
-    <input name="webseite" class="falle" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <div class="reihe"><button type="submit"></button><button class="matt zurueck" type="button">Zurück</button></div>
-    <div class="weiter"></div>
+  <form id="loeschen" hidden>
+    <h2>Konto löschen</h2><p>Das löscht deine Figuren und Welten, auch für alle, die dort mitspielen. Zurückholen lässt sich nichts.</p>
+    <label>Kennwort<input name="kennwort" type="password" autocomplete="current-password" required maxlength="72"></label>
+    <div class="reihe"><button type="submit">Alles löschen</button><button class="matt zurueck" type="button">Zurück</button></div>
   </form>
   <form id="figur" hidden>
     <h2>Wer bist du?</h2>

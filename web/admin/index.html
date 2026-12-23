@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Skarvar: Admin</title>
+<meta name="theme-color" content="#24282b">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/portal.css">
+</head>
+<body>
+<header class="kopf"><h1 aria-label="Skarvar"><svg viewBox="-2 -2 92 20" aria-hidden="true"><path d="M9 1H3L1 4.4 3 7.4 7 8.6 9 11.6 7 15H1M14 0v16M22 0l-7.6 8.4L22 16M26.5 16 31 0l4.5 16M28.2 10.8h5.600M40 16V0h6l2 3.7L46 8h-6M44 8l4 8M52.5 0 57 16l4.5-16M66 16l4.5-16L75 16M67.7 10.8h5.600M79.5 16V0h6l2 3.7-2 4.300h-6M83.5 8l4 8"/></svg></h1><p>Hochsitz: wer im Wald ist und wie weit sie kommen</p><div id="ab" hidden><a href="/">Zum Spiel</a><button id="abmelden" class="leise" type="button">Abmelden</button></div></header>
+<form id="anmelden" class="karte schmal" hidden>
+  <h2>Anmelden</h2>
+  <label>E-Mail<input name="mail" type="email" autocomplete="username" required maxlength="190"></label>
+  <label>Kennwort<input name="kennwort" type="password" autocomplete="current-password" required maxlength="72"></label>
+  <p class="meldung" role="status"></p>
+  <button class="knopf" type="submit">Eintreten</button>
+</form>
+<main id="tafel" hidden>
+  <section class="karte"><h2>Jetzt gerade</h2><p id="lage" class="blass"></p><table id="online"></table></section>
+  <section class="karte"><h2>Insgesamt</h2><div id="zahlen" class="zahlen"></div></section>
+  <section class="karte"><h2>Spieler</h2><table id="spieler"></table></section>
+  <div class="zwei">
+    <section class="karte"><h2>Pro Tag</h2><table id="tage"></table></section>
+    <section class="karte"><h2>Zuletzt gespielte Welten</h2><table id="welten"></table></section>
+  </div>
+</main>
+<noscript>Diese Seite braucht JavaScript.</noscript>
+<script type="module" src="/admin/admin.js"></script>
+</body>
+</html>
