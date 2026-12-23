@@ -21,9 +21,10 @@ const bald = async (f, was, ms = 6000) => { for (let i = 0; i < ms * GEDULD / 50
 await baueWeb({ nach: WEB }); const server = await bediene({ port: 0, web: WEB, seed: 7, log: (...a) => fehler.push(a.join(' ')) }), basis = `http://127.0.0.1:${server.port}/`, runde = (code) => server.spiel.runden.get(code);
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required', '--ignore-gpu-blocklist', ...(WEICH ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu'])] });
 
-/** Öffnet die Seite in einem frischen Browserfenster. Jeder Fehler auf der Seite zählt */
+/** Öffnet die Seite in einem frischen Browserfenster. Jeder Fehler auf der Seite zählt.
+ *  Die Maus fängt sie dabei nie, umgeschaut wird mit gedrückter Taste: Ein unsichtbarer Browser verweigert das Fangen auf dem Mac, unter Linux erlaubt er es, aber dann kommt keine Bewegung an */
 async function seite(pfad, { b = 1440, h = 810, von = basis, darf = null } = {}) {
-  const c = await browser.newContext({ viewport: WEICH ? { width: 640, height: 360 } : { width: b, height: h } }), s = await c.newPage(); c.setDefaultTimeout(30000 * GEDULD); s.on('pageerror', (e) => fehler.push(`${e.message}\n${(e.stack || '').split('\n').slice(1, 4).join('\n')}`)); s.on('console', (m) => { if (m.type() === 'error' && !darf?.test(m.text() + m.location().url)) fehler.push(`${m.text()} ${m.location().url}`); });
+  const c = await browser.newContext({ viewport: WEICH ? { width: 640, height: 360 } : { width: b, height: h } }), s = await c.newPage(); c.setDefaultTimeout(30000 * GEDULD); await s.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new Error('In der Probe nie')); }); s.on('pageerror', (e) => fehler.push(`${e.message}\n${(e.stack || '').split('\n').slice(1, 4).join('\n')}`)); s.on('console', (m) => { if (m.type() === 'error' && !darf?.test(m.text() + m.location().url)) fehler.push(`${m.text()} ${m.location().url}`); });
   await s.goto(von + pfad); await bereit(s); await s.evaluate(() => { globalThis.gerufen = []; new MutationObserver((L) => { for (const l of L) for (const n of l.addedNodes) gerufen.push(n.textContent); }).observe(document.querySelector('#rufe'), { childList: true, subtree: true, characterData: true }); }); return s;
 }
 /** Wartet, bis Kacheln und Modelle da sind und das erste Bild steht */
