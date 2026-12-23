@@ -15,7 +15,7 @@ await baueWeb({ nach: WEB });
 const server = await bediene({ port: 0, web: WEB, log: () => {} });
 const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--use-angle=metal', '--enable-gpu'] });
 const oeffne = async (width, height, wie) => {
-  const s = await b.newPage({ viewport: { width, height } }); await s.goto(`http://127.0.0.1:${server.port}/${wie}`); await s.waitForFunction(() => S.da && document.querySelector('#bild.da'), null, { timeout: 60000 });
+  const s = await b.newPage({ viewport: { width, height } }); await s.goto(`http://127.0.0.1:${server.port}/${wie}`); await s.waitForFunction(() => globalThis.S?.da && document.querySelector('#bild.da'), null, { timeout: 60000 });
   await s.evaluate(() => { const B = S.bild; B.passeAn = () => {}; B.guete.klein = B.guete.fein = B.wald.fein = 1; B.nach.an.strahlen = true; B.groesse(); }); return s;      // immer in voller Schärfe, auch wenn der Rechner gerade viel zu tun hat
 };
 
@@ -30,7 +30,7 @@ async function speichere(s, name, typ, guete) {
   const d = Buffer.from(fertig, 'base64'); writeFileSync(join(AUS, name), d); console.log(`${name}: ${Math.round(d.length / 1024)} KB`);
 }
 
-const start = await oeffne(1600, 900, '?probe');
+const start = await oeffne(1600, 900, '?probe&allein');      // allein und zwei gehen auf dem eigenen Rechner ohne Anmelden
 await start.addStyleTag({ content: '#start{display:none} #bild{transition:none}' });
 await start.evaluate(() => { const B = S.bild, alt = B.zeichne; B.zeichne = (z, o) => alt.call(B, z, { ...o, versteckt: 'ich' }); });      // sonst sähe man beim Laden zuerst eine fremde Figur
 await start.waitForTimeout(1500);
