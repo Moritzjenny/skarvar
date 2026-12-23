@@ -3,6 +3,7 @@
 // Modelliert ist der rechte Arm: Handgelenk im Ursprung, Finger nach −z, Handrücken nach +y, Daumen nach −x. Links ist gespiegelt.
 import * as THREE from 'three';
 import { BALKEN, FARBEN } from '../gemeinsam/daten.js';
+import { felder } from './felder.js';
 import { U, schattenstoff, stoff } from './stoff.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0, w = 1) => new THREE.Quaternion(x, y, z, w), RAD = Math.PI / 180;
@@ -40,9 +41,9 @@ export async function ladeLeute(pfad = 'kunst/', marke = '') {
   const s = new DataView(puffer); if (s.getUint32(0, false) !== 0x534b4c31) throw new Error('leute.bin: falsches Format');
   const l = s.getUint32(4, true), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(puffer, 8, l))), netze = {};
   for (const m of kopf.netze) {
-    let o = 8 + l + m.o; const e = m.e, nimm = (Art, zahl) => { const b = new Art(puffer, o, zahl); o += Math.ceil(b.byteLength / 4) * 4; return b; };
-    const p = nimm(Uint16Array, e * 3), P = new Float32Array(e * 3); for (let i = 0; i < e * 3; i++) P[i] = m.min[i % 3] + p[i] / 65535 * m.mass[i % 3];
-    netze[m.n] = { skelett: m.s, e, P, N: nimm(Int8Array, e * 3), ao: nimm(Uint8Array, e), uv: nimm(Int16Array, e * 2), ton: nimm(Uint8Array, e * 3), kachel: nimm(Uint8Array, e), wind: nimm(Uint8Array, e), dreiecke: nimm(Uint16Array, m.i), platz: nimm(Uint8Array, e), knochen: nimm(Uint8Array, e * 4), gewicht: nimm(Uint8Array, e * 4) };
+    const e = m.e, nimm = felder(puffer, 8 + l + m.o, m);
+    const p = nimm(Uint16Array, e * 3, 3), P = new Float32Array(e * 3); for (let i = 0; i < e * 3; i++) P[i] = m.min[i % 3] + p[i] / 65535 * m.mass[i % 3];
+    netze[m.n] = { skelett: m.s, e, P, N: nimm(Int8Array, e * 3, 3), ao: nimm(Uint8Array, e), uv: nimm(Int16Array, e * 2, 2), ton: nimm(Uint8Array, e * 3, 3), kachel: nimm(Uint8Array, e), wind: nimm(Uint8Array, e), dreiecke: nimm(Uint16Array, m.i), platz: nimm(Uint8Array, e), knochen: nimm(Uint8Array, e * 4, 4), gewicht: nimm(Uint8Array, e * 4, 4) };
   }
   return { ...kopf, netze };
 }

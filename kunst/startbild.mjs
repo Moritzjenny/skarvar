@@ -12,7 +12,7 @@ import { bediene } from '../scripts/dev.mjs';
 
 const AUS = process.argv[2] ? resolve(process.argv[2]) : fileURLToPath(new URL('../web/', import.meta.url)), WEB = mkdtempSync(join(tmpdir(), 'skarvar-start-'));
 await baueWeb({ nach: WEB });
-const server = await bediene({ port: 0, web: WEB, seed: 7, log: () => {} });
+const server = await bediene({ port: 0, web: WEB, log: () => {} });
 const b = await chromium.launch({ channel: 'chromium', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--use-angle=metal', '--enable-gpu'] });
 const oeffne = async (width, height, wie) => {
   const s = await b.newPage({ viewport: { width, height } }); await s.goto(`http://127.0.0.1:${server.port}/${wie}`); await s.waitForFunction(() => S.da && document.querySelector('#bild.da'), null, { timeout: 60000 });
@@ -36,8 +36,8 @@ await start.evaluate(() => { const B = S.bild, alt = B.zeichne; B.zeichne = (z, 
 await start.waitForTimeout(1500);
 await speichere(start, 'start.webp', 'image/webp', 0.74); await start.close();
 
-const spiel = await oeffne(1200, 630, '?probe&zwei');
-await spiel.click('#spielen'); await spiel.waitForFunction(() => S.lage === 'erwachen' && S.seit > 1.7, null, { timeout: 60000 }); await spiel.keyboard.press('Space'); await spiel.waitForFunction(() => S.lage === 'spiel' && S.schwarz < 0.02, null, { timeout: 60000 });
+const spiel = await oeffne(1200, 630, '?probe&zwei&wald=7');
+await spiel.click('#spielen'); await spiel.waitForFunction(() => S.lage === 'erwachen' && S.seit > 1.7, null, { timeout: 60000 }); await spiel.keyboard.press('KeyE'); await spiel.waitForFunction(() => S.lage === 'spiel' && S.schwarz < 0.02, null, { timeout: 60000 });
 await spiel.evaluate(() => {
   const titel = document.querySelector('#start h1 svg').cloneNode(true); titel.style.cssText = 'position: fixed; left: 56px; top: 52px; width: 440px; z-index: 9; fill: none; stroke: #f6ead4; stroke-width: 2.5; stroke-linecap: square; filter: drop-shadow(0 2px 12px rgba(20, 10, 5, .55))'; document.body.append(titel);
   const W = S.netz.welt, z = W.z, hoch = W.gel.hoehe, Q = Math.SQRT1_2, w = 1.75, x = -1.5, y = 8.4, weit = 1.3, wo = (id, x, y, w) => W.pose(id, { x, z: y, y: hoch(x, y), w, g: 1 }), an = (id, k) => wo(id, x + Math.sin(w) * k, y + Math.cos(w) * k, w);

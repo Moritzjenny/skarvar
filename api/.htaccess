@@ -1,0 +1,10 @@
+# Alles geht an index.php, nichts anderes hier ist von aussen lesbar
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ - [F,END]
+  RewriteRule ^ index.php [END]
+</IfModule>
+<IfModule !mod_rewrite.c>
+  Require all denied
+</IfModule>

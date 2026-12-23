@@ -1,19 +1,24 @@
-// Die Szenen ohne Bedienung: das Bild hinter der Startseite, das Erwachen im Zelt und der Schluss am Torstein. Alles aus den eigenen Augen.
+// Die Szenen ohne Bedienung: das Lager hinter der Startseite, die drei Anfänge (erwachen, dazukommen, wieder da sein) und der Schluss am Torstein.
 import * as THREE from 'three';
+import { leute } from '../gemeinsam/aktionen.js';
 import { UHR } from '../gemeinsam/daten.js';
 import { neueFigur } from '../gemeinsam/figur.js';
 import { erzeugeGelaende, glatt } from '../gemeinsam/gelaende.js';
 const V = new THREE.Vector3(), WOLLT = new THREE.PerspectiveCamera();
 
-/** Hier steht die eigene Figur auf der Startseite */
-const STEHT = { x: 3.35, z: 15.6, w: 0.62 };
-/** Der Zustand z einer Runde, in der noch nichts geschehen ist. Damit zeichnet die Startseite ihr Bild */
-export function kulisse() { const gel = erzeugeGelaende(7); return { gel, z: { runde: 0, v: 1, t: 0, uhr: UHR.ende - 4, spieler: { ich: { ...neueFigur('', 0), ...STEHT, y: gel.hoehe(STEHT.x, STEHT.z), g: 0, waerme: 100, traegt: null, tut: null, liegt: false, fort: false, um: 0, hieb: 0 } }, dinge: gel.dinge, gefaellt: {}, kerben: {}, stuecke: {}, dach: { balken: 0, aeste: 0 }, feuer: { holz: 3, zunder: 0, glut: 0, puste: 0, an: false, rest: 0, aus: true }, tor: 0, halb: { a: false, b: false }, augen: [], ende: null } }; }
-/** nah: 0 das ganze Lager, 1 die eigene Figur gross im Bild, rechts neben der Auswahl */
-export function kameraStart(kamera, gel, t, nah = 0) {
+/** Hier steht die gewählte Figur auf der Startseite, und hier sitzen die anderen am Feuer */
+const STEHT = { x: 3.35, z: 15.6, w: 0.62 }, SITZT = [[4.55, 6.7], [2.25, 6.75], [3.45, 6.1]];
+/** Der Zustand z einer Runde, in der noch nichts geschehen ist. Damit zeichnet die Startseite ihr Bild. setze(figuren, brennt): wer am Feuer sitzt */
+export function kulisse() {
+  const gel = erzeugeGelaende(7), F = gel.orte.feuer, wer = (f, x, z, w, tut) => ({ ...neueFigur('', f.farbe, f.aussehen), x, z, y: gel.hoehe(x, z), w, g: 0, waerme: 100, traegt: null, tut, liegt: false, fort: false, um: 0, hieb: 0 });
+  const z = { runde: 0, v: 1, t: 0, uhr: UHR.ende - 4, spieler: { ich: wer({ farbe: 0 }, STEHT.x, STEHT.z, STEHT.w, null) }, dinge: gel.dinge, gefaellt: {}, kerben: {}, stuecke: {}, dach: { balken: 0, aeste: 0 }, feuer: { holz: 3, zunder: 0, glut: 0, puste: 0, an: false, rest: 0, aus: true }, tor: 0, halb: { a: false, b: false }, augen: [], ende: null };
+  return { gel, z, setze(figuren, brennt) { z.spieler = { ich: z.spieler.ich }; figuren.slice(0, 3).forEach((f, i) => { const [x, y] = SITZT[i]; z.spieler['am' + i] = wer(f, x, y, Math.atan2(F.x - x, F.z - y), { art: 'warten', ziel: 'feuer', seit: 0 }); }); Object.assign(z.feuer, { an: brennt, rest: brennt ? 40 : 0 }); } };
+}
+/** nah: 0 das ganze Lager, 1 die eigene Figur gross im Bild, rechts neben dem Blatt. mitte: 1 stellt sie dabei in die Mitte */
+export function kameraStart(kamera, gel, t, nah = 0, mitte = 0) {
   kamera.position.set(4.4 + Math.sin(t * 0.09) * 0.30, gel.hoehe(4.4, 19.2) + 1.95 + Math.sin(t * 0.13) * 0.06, 19.2); kamera.lookAt(innerWidth > 900 ? -4.6 : -2.6, 1.25 + gel.hoehe(-1, 5), 5); if (nah <= 0) return;
-  const h = gel.hoehe(STEHT.x, STEHT.z), a = 0.30, schmal = innerWidth <= 900, weit = schmal ? 3.1 : 2.35, breit = Math.tan(kamera.fov * Math.PI / 360) * kamera.aspect * weit, links = schmal ? 0 : breit * Math.min(0.45, 496 / innerWidth), s = Math.sin(a), c = Math.cos(a), k = glatt(0, 1, nah);
-  WOLLT.position.set(STEHT.x + s * weit - c * links, h + 1.42, STEHT.z + c * weit + s * links); WOLLT.lookAt(STEHT.x - c * links, h + (schmal ? 0.35 : 1.06), STEHT.z + s * links); kamera.position.lerp(WOLLT.position, k); kamera.quaternion.slerp(WOLLT.quaternion, k);
+  const h = gel.hoehe(STEHT.x, STEHT.z), m = glatt(0, 1, mitte), a = 0.30 + 0.13 * m, schmal = innerWidth <= 900, weit = schmal ? 3.1 : 2.35 + 0.45 * m, breit = Math.tan(kamera.fov * Math.PI / 360) * kamera.aspect * weit, links = schmal ? 0 : breit * Math.min(0.45, 496 / innerWidth) * (1 - m), s = Math.sin(a), c = Math.cos(a), k = glatt(0, 1, nah);
+  WOLLT.position.set(STEHT.x + s * weit - c * links, h + 1.42, STEHT.z + c * weit + s * links); WOLLT.lookAt(STEHT.x - c * links, h + (schmal ? 0.35 : 1.06 - 0.30 * m), STEHT.z + s * links); kamera.position.lerp(WOLLT.position, k); kamera.quaternion.slerp(WOLLT.quaternion, k);
 }
 
 // ---- Erwachen: Zeit, Ort und Blick im Zelt. Drei Lager nebeneinander: links das eigene (x = -0.76), rechts das leere (0.78), +z ist der Eingang, dort liegt auch der Kopf ----
@@ -29,6 +34,16 @@ export function erwachen(bild, t, allein) {
   k.updateMatrixWorld(); bild.rest.visible = allein; return glatt(4.7, 5.7, t) * (1 - glatt(7.0, 7.7, t));
 }
 export const wachSatz = (t, allein) => t > 2.4 && t < 4.5 ? `Gelber Stoff. Graues Licht. Da hängt ein Schal, der ${allein ? 'nicht dir' : 'niemandem von euch'} gehört.` : t > 4.8 && t < 7.2 ? (allein ? 'In deiner Hand liegt eine halbe Holzscheibe. Die andere Hälfte liegt auf dem leeren Schlafplatz.' : 'In deiner Hand liegt eine halbe Holzscheibe. Mehr hast du nicht.') : '';
+
+// ---- Dazukommen: die letzten Schritte auf dem Weg, von selbst gegangen. weit: so viele Meter weiter hinten fängt es an, w: Richtung des Wegs ----
+export const ANKUNFT = { weit: 7, w: 0.43, tempo: 0.6, hell: 1.5, steht: 4.9, fertig: 5.8 };
+export const ankunftSatz = (t, z) => t < 2.9 ? (t > 0.3 ? 'Du bist den Spuren im Moos gefolgt.' : '') : t < 5.6 ? (z.feuer.an ? 'Da vorne brennt ein Feuer.' : `Zwischen den Stämmen steht ein gelbes Zelt.${leute(z) > 1 ? ' Du bist nicht allein.' : ''}`) : '';
+/** Wie viele Meter weiter vorn oder hinten der Gang enden soll, damit am Schluss kein Stamm vor dem Feuer steht */
+export function freieSicht({ orte, baeume }, p, gefaellt) {
+  const s = Math.sin(ANKUNFT.w), c = Math.cos(ANKUNFT.w); let best = 0, wert = -1; for (const k of [0, 0.6, -0.6, 1.2, -1.2, 1.8, 2.4, 3, 3.6]) { const x = p.x + s * k, z = p.z + c * k, dx = orte.feuer.x - x, dz = orte.feuer.z - z, l = Math.hypot(dx, dz); let frei = 9; for (const b of baeume) { const t = ((b.x - x) * dx + (b.z - z) * dz) / l; if (t > 0 && t < l && !gefaellt[b.id]) frei = Math.min(frei, Math.abs((b.x - x) * dz - (b.z - z) * dx) / l - b.r); } if (frei > wert) { wert = frei; best = k; } if (frei > 0.7) break; } return best;
+}
+// ---- Wieder da: kurz schwarz mit dem Namen der Welt ----
+export const WIEDER = { hell: 1.5, fertig: 2.4 };
 
 // ---- Schluss: einen Schritt zurück, der Bogen leuchtet auf, dann hindurch, bis man ins Tal sieht. von: wo die Kamera zuletzt stand ----
 /** Gibt zurück, wie weit sich der Nebel im Tal gehoben hat */

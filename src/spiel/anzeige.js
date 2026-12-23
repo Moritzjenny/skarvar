@@ -20,7 +20,7 @@ export class Anzeige {
   satz(text, unten = true) { if (this.text === text) return; this.text = text; const p = $('#text p'); if (text) p.textContent = text; p.className = text ? 'da' : ''; $('#text').className = unten ? 'unten' : ''; }
   wackle() { const h = $('#hinweis'); h.classList.remove('wackelt'); void h.offsetWidth; h.classList.add('wackelt'); }
 
-  /** o: { z, id, ich, aktion, haelt, seite, zug, kamera, ansicht, dt, code, getrennt } */
+  /** o: { z, id, ich, aktion, haelt, seite, zug, kamera, ansicht, dt, code, name, getrennt } */
   zeichne(o) { const p = o.z.spieler[o.id]; this.handgriff(o, p); this.feuer(o); this.namen(o); this.ziel(o.z, o.dt); this.wann -= o.dt; if (this.wann > 0) return; this.wann = 0.12; this.stand(o, p); }
   /** Oben links steht, was jetzt dran ist und wie es geht. Geschafftes bekommt einen Haken, dann leuchtet das Nächste auf, und wenn man lange daran ist, nochmals */
   ziel(z, dt) {
@@ -46,10 +46,10 @@ export class Anzeige {
     const N = $('#namen'), ruft = $('#rufe').childElementCount > 0, L = Object.entries(z.spieler).filter(([i, q]) => i !== id && !q.fort && ansicht.has(i)); while (N.children.length > L.length) N.lastChild.remove(); while (N.children.length < L.length) N.append(document.createElement('span'));
     L.forEach(([i, q], k) => { const s = N.children[k], A = ansicht.get(i), d = Math.hypot(A.x - ich.x, A.z - ich.z); V.copy(A.mund || A); V.y += q.liegt ? 0.75 : 0.37; V.project(kamera); s.hidden = V.z > 1 || (d > 13 && !q.liegt); if (s.hidden) return; s.style.left = `${Math.max(4, Math.min(96, (V.x + 1) * 50))}%`; s.style.top = `${Math.max(8, Math.min(92, (1 - V.y) * 50))}%`; s.className = q.liegt ? 'hilfe' : ruft && Math.abs(V.x) < 0.42 && V.y > 0.25 && V.y < 0.68 ? 'weicht' : ''; schreib(s, q.liegt ? `${q.name} braucht Wärme (${Math.round(d)} m)` : q.name); });
   }
-  stand({ z, id, code, getrennt, nah }, p) {
+  stand({ z, id, code, name, getrennt }, p) {
     const w = p.waerme / 100, f = z.feuer; schreib($('#uhrzeit'), getrennt ? 'Verbindung weg, ich versuche es weiter …' : f.an && f.rest < FEUER.klein && z.uhr < UHR.morgen ? 'Das Feuer braucht Holz' : z.schnell ? 'Die Zeit vergeht schneller' : ''); $('#waerme .glut').style.clipPath = `inset(${(1 - w) * 100}% 0 0 0)`; $('#waerme').classList.toggle('kalt', w < 0.3);
     const T = Object.entries({ ...p.tasche, axt: p.axt }).filter(([, n]) => n > 0), t = T.map(([k, n]) => { const stufe = k === 'axt' || k === 'klinge'; return `<li>${ICON[k]}${stufe ? '' : `<b>${n}</b>`}<span>${stufe ? `${KLINGE.namen[n]} ${k === 'axt' ? 'Axt' : 'Klinge'}` : n === 1 ? EINS[k] : MEHR[k]}${n >= TASCHE[k] ? ', voll' : ''}</span></li>`; }).join(''), U = $('#tasche'); if (this.t !== t) { this.t = t; U.innerHTML = t; }
     const r = Object.entries(z.spieler).filter(([i]) => i !== id).map(([, q]) => [q.name + (q.fort ? ' (weg)' : ''), FARBEN[q.farbe], q.fort]), s = JSON.stringify(r), R = $('#leute'); if (this.r !== s) { this.r = s; R.replaceChildren(...r.map(([name, farbe, weg]) => { const l = document.createElement('li'), i = document.createElement('i'); l.textContent = name; i.style.background = farbe; l.append(i); if (weg) l.className = 'weg'; return l; })); }
-    schreib($('#teilen'), code ? `Runde ${code}` : nah ? 'Ohne Spielserver' : ''); $('#teilen').disabled = !code;
+    schreib($('#teilen'), code ? `${name} ${code}` : '');
   }
 }

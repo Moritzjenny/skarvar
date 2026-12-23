@@ -9,10 +9,14 @@ ConditionPathExists=/opt/skarvar/stand/skarvar-server.mjs
 DynamicUser=true
 Environment=NODE_ENV=production
 Environment=SKARVAR_PORT=9120
+# Dort liegen die geteilten Welten. Das gemeinsame Geheimnis (SKARVAR_GEHEIM) steht in /etc/skarvar.env und in api/config.php auf dem Webserver
+Environment=SKARVAR_API=https://skarvar.com/api
+EnvironmentFile=-/etc/skarvar.env
 ExecStart=/usr/bin/node /opt/skarvar/stand/skarvar-server.mjs
 Restart=always
 RestartSec=2
-TimeoutStopSec=8
+# Vor dem Neustart sichert er alle offenen Welten
+TimeoutStopSec=15
 MemoryMax=350M
 CPUWeight=50
 NoNewPrivileges=true

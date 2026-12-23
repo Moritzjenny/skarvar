@@ -1,5 +1,5 @@
 // Alle Zahlen und Texte der Regeln. Hier wird am Gleichgewicht geschraubt.
-export const VERSION = '0.1';
+export const VERSION = '0.2';
 /** Fingerabdruck der Regeln und der Meldungen, beim Packen eingesetzt (scripts/bau.mjs). Browser und Server müssen denselben haben. Ungepackt leer */
 export const ABDRUCK = typeof REGELN_ABDRUCK === 'undefined' ? '' : REGELN_ABDRUCK;
 export const MAX_SPIELER = 4;

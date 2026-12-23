@@ -1,13 +1,13 @@
 # Skarvar: Technik und Werkzeuge
 
-Stand 23.12.2026. Gebaut ist die erste Nacht. Konten sind noch ein Vorschlag, siehe unten.
+Stand 23.12.2026. Gebaut ist die erste Nacht, samt Konten, Figuren und Welten.
 
 ## Aufbau
 
-Keine Engine: Three.js fürs Bild, Jolt für die Physik, eigene Module für die Regeln, Node auf dem Server.
+Keine Engine: Three.js fürs Bild, Jolt für die Physik, eigene Module für die Regeln, Node auf dem Spielserver, PHP für die Konten.
 
 - **Regeln** (`src/gemeinsam/`) laufen im Browser und auf dem Server. Der Server entscheidet, der Browser zeigt damit nur schon, was gleich passiert.
-  Ohne Server (allein, oder wenn er nicht antwortet) rechnet derselbe Code die Runde im Browser.
+  Eine geteilte Welt rechnet der Spielserver. Wer allein spielt, rechnet mit demselben Code im eigenen Browser.
 - **Der Wald** entsteht auf allen Geräten aus derselben Zahl. Übers Netz gehen nur Personen und Veränderungen.
 - **Gehen und Springen** rechnet jeder Browser für die eigene Figur (`src/spiel/steuerung.js`). Worauf man springen kann, steht in `gelaende.js`: Was in `hart` eine Höhe `h` hat, ist vom Boden aus eine Wand und mit einem Sprung eine Stufe. Ohne `h` bleibt es zu.
 - **Browser und Server müssen dieselbe Fassung der Regeln haben.** Beim Verbinden vergleichen sie einen Fingerabdruck davon. Passt er nicht, bittet das Spiel ums Neuladen.
@@ -50,7 +50,7 @@ node kunst/schau.mjs <Ordner> [Blicke] [--muster <Modelle>] [--offen]    anschau
 | Der Boden kommt nach Bäumen und Kraut dran | was verdeckt ist, wird nicht gemalt |
 | Aus der Nähe legt sich dieselbe Kachel nochmals fein darüber | scharf vor den Augen, ohne grössere Bilder |
 | Täler, dichter Wald und Nebel. Ferne Berge sind ein einziges grobes Netz | Weite, die fast nichts kostet |
-| Alle Shader übersetzt der Grafiktreiber gleichzeitig und nebenher, während man auf der Startseite den Namen eintippt | die Seite steht nie still, und nichts stockt beim ersten Feuer |
+| Alle Shader übersetzt der Grafiktreiber gleichzeitig und nebenher, während man die Figur anpasst | die Seite steht nie still, und nichts stockt beim ersten Feuer |
 
 Zielwerte: 60 Bilder pro Sekunde auf einem gewöhnlichen Laptop, Startseite unter 420 KB, Kunst der ersten Nacht unter 5 MB. `npm run probe -- tempo` misst nach.
 
@@ -112,18 +112,28 @@ von aussen nachsehen. Scheitert etwas davor, bleibt die alte Fassung online. Ant
 - **Der Schlüssel bei GitHub kann wenig:** Auf beiden Servern startet er nur je ein Skript, das eine neue Fassung von Skarvar annimmt (`betrieb/*-annehmen.sh`). Im selben Webkonto liegt Symptoms.
 - **Die Probe im Browser** (`test/browser/`) spielt die Nacht mit echten Tasten durch. Bei GitHub hat jeder Teil einen eigenen Rechner, ohne Grafikkarte. Geht einer schief, hängen die Bilder
   davon am Lauf. Am eigenen Rechner laufen höchstens drei Teile zugleich.
-- **Ein neuer Spielserver trennt laufende Runden.** Ist er unverändert (nur Texte oder Bilder neu), läuft er weiter.
+- **Ein neuer Spielserver unterbricht kurz.** Zuvor sichert er alle Welten. Ist er unverändert (nur Texte oder Bilder neu), läuft er weiter.
 - **Eingerichtet am 22.12.2026** mit `betrieb/einrichten.sh` (nochmals ausführen schadet nicht, z. B. nach einer Änderung in `betrieb/`). Munclers Caddyfile liest dafür `/etc/caddy/seiten/*.caddy` ein.
 - **Platz auf dem Server:** Skarvar darf 350 MB brauchen. Gemessen: leer 29 MB, 24 Runden zu zweit 213 MB und rund 3 % des einen Kerns. Darum höchstens 24 Runden gleichzeitig.
 - **Später:** ein Zweig `dev` mit dev.skarvar.com zum Ausprobieren.
 
 Zugangsdaten und Adressen von Konten gehören nie ins Repo.
 
-## Konten und Spielstand (Vorschlag, noch nicht gebaut)
+## Konten, Figuren und Welten
 
-- **Eigene Datenbank** (MariaDB) bei Hostpoint, getrennt von Symptoms, denn dort liegen Gesundheitsdaten.
-- **Konto:** PHP-Schnittstelle unter skarvar.com/api nach dem Muster von Symptoms (Registrieren mit Bestätigungsmail, Anmelden, Passwort vergessen, Limits gegen Raten).
-- **Spielstand:** Nur der Spielserver darf ihn schreiben, sonst könnte sich jeder Browser selbst Ausrüstung geben. Der Browser holt nach dem Anmelden eine kurz gültige Eintrittskarte und zeigt sie dem
-  Spielserver. Dieser lädt und speichert die Figur über die Schnittstelle, mit einem geheimen Schlüssel, der nur auf den beiden Servern liegt. Darum läuft mit Konto auch eine Runde allein über den Spielserver.
-- **Getrennt gespeichert:** die Figur (Name, Aussehen, Ausrüstung, Können) gehört dem Konto, der Stand der Welt gehört zur Runde.
-- **Ohne Konto** kann man die erste Nacht als Gast spielen und sich danach registrieren.
+Eine PHP-Schnittstelle (`api/`) mit eigener Datenbank bei Hostpoint, unter derselben Adresse wie die Seite (`skarvar.com/api`). Getrennt von Symptoms, denn dort liegen Gesundheitsdaten.
+
+- **Alles gehört einem Konto:** bis zu vier Figuren (Name, Aussehen) und die eigenen Welten. Ohne Anmeldung ist es ein Gastkonto, das nur an diesem Browser hängt. Es entsteht erst mit der ersten Figur.
+  Wer sich später anmeldet, nimmt Figuren und Welten mit. So gibt es im Spiel nur einen Weg statt zwei.
+- **Eine Welt** ist ein Spielstand (`src/gemeinsam/stand.js`): der Startwert des Waldes und was sich seither verändert hat, wenige KB. Darin steht auch, was jede Figur dort bei sich hat und wo sie zuletzt war.
+- **Allein** rechnet der Browser und sichert alle 20 Sekunden, bei jeder Pause und beim Weggehen. Öffnet man dieselbe Welt in einem zweiten Fenster, hört das erste auf.
+- **Geteilt** bekommt sie einen Code mit sechs Buchstaben, das geht im Lager und mitten im Spiel. Ab dann rechnet und sichert nur noch der Spielserver. Er holt und legt den Stand über die Schnittstelle, mit einem Geheimnis,
+  das nur die beiden Server kennen. Ist niemand mehr da, schliesst er die Welt, und sie bleibt stehen, bis wieder jemand kommt.
+- **Wem darf man glauben?** Ein Stand, der allein entstanden ist, kommt aus einem fremden Browser. `lies()` prüft jeden Wert, aber schummeln könnte man damit, in der eigenen Welt. Sobald Ausrüstung von einer
+  Welt in die andere mitkommt (Schritt 4), braucht es dafür eine andere Lösung.
+- **Sicherheit:** Kennwörter nur als bcrypt, im Cookie ein Zufallswert und in der Datenbank nur dessen Fingerabdruck, Bremsen gegen Raten und Mailfluten, jede Änderung nur von der eigenen Seite. Gastkonten verschwinden,
+  wenn 90 Tage niemand da war.
+- **Am eigenen Rechner** startet `npm run dev` das alles mit (braucht PHP) und zeigt die Mails im Fenster. Daten liegen in `build/konten`.
+
+**Einrichten, einmal von Hand:** `api/config.php` auf dem Webserver nach der Vorlage `api/config.beispiel.php`, dazu dasselbe Geheimnis auf dem Spielserver in `/etc/skarvar.env` (`SKARVAR_GEHEIM=…`, lesbar nur für root).
+Die Tabellen legt die Schnittstelle beim ersten Aufruf selbst an. `https://skarvar.com/api/gesund` sagt, ob sie läuft. Mit `'offen' => false` kann man nur als Gast spielen.

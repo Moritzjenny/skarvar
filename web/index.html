@@ -20,17 +20,34 @@
 <div id="schwarz"></div>
 <main id="start">
   <h1 aria-label="Skarvar"><svg viewBox="-2 -2 92 20" aria-hidden="true"><path d="M9 1H3L1 4.4 3 7.4 7 8.6 9 11.6 7 15H1M14 0v16M22 0l-7.6 8.4L22 16M26.5 16 31 0l4.5 16M28.2 10.8h5.600M40 16V0h6l2 3.7L46 8h-6M44 8l4 8M52.5 0 57 16l4.5-16M66 16l4.5-16L75 16M67.7 10.8h5.600M79.5 16V0h6l2 3.7-2 4.300h-6M83.5 8l4 8"/></svg></h1>
-  <p class="satz">Ein Zelt, das nicht dir gehört. Eine halbe Scheibe in der Hand. Und irgendwo ein Zuhause.</p>
-  <p class="ohnemaus">Zum Spielen brauchst du Tastatur und Maus. Am Handy geht es noch nicht.</p>
-  <form id="anfang">
-    <label>Dein Name<input id="name" maxlength="14" autocomplete="nickname" placeholder="Namenlos"></label>
-    <button id="spielen" type="submit">Spielen</button>
-    <div class="mit"><label>Code<input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"></label><button id="mitspielen" type="button">Mitspielen</button></div>
+  <section id="titel">
+    <p class="satz">Ein Zelt, das nicht dir gehört. Eine halbe Scheibe in der Hand. Und irgendwo ein Zuhause.</p>
+    <p class="ohnemaus">Zum Spielen brauchst du Tastatur und Maus. Am Handy geht es noch nicht.</p>
+    <div class="reihe"><button id="spielen" type="button">Spielen</button><button id="anmelden" class="matt" type="button" hidden>Anmelden</button></div>
+    <p class="klein" id="titeltext">Du kannst sofort losspielen, auch ohne Konto. Allein geht alles, zu zweit geht es leichter.</p>
+  </section>
+  <form id="anmeldung" hidden>
+    <h2></h2><p></p>
+    <label>E-Mail<input name="mail" type="email" autocomplete="username" required maxlength="190"></label>
+    <label>Kennwort<input name="kennwort" type="password" autocomplete="current-password" required maxlength="72"><small>Mindestens zehn Zeichen</small></label>
+    <input name="webseite" class="falle" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="reihe"><button type="submit"></button><button class="matt zurueck" type="button">Zurück</button></div>
+    <div class="weiter"></div>
   </form>
-  <button id="anpassen" type="button">Deine Figur anpassen</button>
-  <section id="figur" hidden><h2>Deine Figur</h2><div id="zuege"></div><div class="reihe"><button id="wuerfel" type="button">Zufällig</button><button id="fertig" type="button">Fertig</button></div></section>
+  <form id="figur" hidden>
+    <h2>Wer bist du?</h2>
+    <label>Name<input id="name" maxlength="14" autocomplete="nickname" placeholder="Namenlos"></label>
+    <div id="zuege"></div>
+    <div class="reihe"><button id="fertig" type="submit">Fertig</button><button id="wuerfel" class="matt" type="button">Zufällig</button><button class="matt zurueck" type="button">Zurück</button></div>
+  </form>
+  <section id="lager" hidden>
+    <div id="welten" class="tafel"><h2>Welten</h2><ul></ul><button id="neuewelt" class="leise" type="button">Neue Welt beginnen</button>
+      <form id="beitritt"><label for="code">Du hast einen Code bekommen?</label><div><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDEF"><button class="matt" type="submit">Dazu</button></div></form></div>
+    <div id="figuren" class="tafel"><h2>Figuren</h2><ul></ul><button id="neuefigur" class="leise" type="button">Neue Figur</button></div>
+    <div id="eintritt"><h2 id="wer"></h2><p id="wohin"></p><button id="betreten" type="button">Welt betreten</button></div>
+    <div id="kontozeile"></div>
+  </section>
   <div id="lage"><p id="meldung" role="status"></p><div id="laden" role="progressbar" aria-label="Der Wald wächst" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>Der Wald wächst …</span><i></i></div></div>
-  <p class="klein">Allein geht alles. Zu zweit geht es leichter: Gib den Code weiter, dazukommen kann man jederzeit.</p>
 </main>
 <section id="hud" hidden>
   <i id="mitte"></i>
@@ -45,9 +62,9 @@
 </section>
 <section id="pause" hidden><div><h2>Kurz durchatmen</h2><p id="pausentext"></p>
   <dl><dt>W A S D</dt><dd>gehen, mit Umschalt rennen</dd><dt>Maus</dt><dd>umschauen. Klick ins Bild, falls sie frei ist</dd><dt>E</dt><dd>handeln. Gedrückt halten, was länger dauert</dd><dt>A und D</dt><dd>beim Feuerbohren im Wechsel</dd><dt>Leertaste</dt><dd>springen, beim Feuermachen pusten</dd><dt>M</dt><dd>Ton an und aus</dd></dl>
-  <div class="reihe"><button id="weiter" type="button">Weiter</button><button id="tonknopf" type="button">Ton aus</button><button id="raus" type="button">Runde verlassen</button></div></div></section>
+  <div class="reihe"><button id="weiter" type="button">Weiter</button><button id="einladen" class="matt" type="button">Andere einladen</button><button id="tonknopf" class="matt" type="button">Ton aus</button><button id="raus" class="matt" type="button">Ins Lager</button></div></div></section>
 <section id="text"><p></p></section>
-<section id="ende" hidden><h2>Die erste Nacht ist überstanden</h2><p></p><div class="reihe"><button id="nochmal" type="button">Nochmals erwachen</button><button id="heim" type="button">Zur Startseite</button></div></section>
+<section id="ende" hidden><h2>Die erste Nacht ist überstanden</h2><p></p><div class="reihe"><button id="nochmal" type="button">Nochmals erwachen</button><button id="heim" class="matt" type="button">Ins Lager</button></div></section>
 <noscript>Skarvar braucht JavaScript.</noscript>
 <script type="module" src="/spiel.js"></script>
 </body>

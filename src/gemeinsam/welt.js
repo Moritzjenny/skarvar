@@ -5,27 +5,33 @@ import { erzeugeGelaende, wuerfel, RAND } from './gelaende.js';
 import { aktionen, dachFertig, enden, leute, regnet, tempo } from './aktionen.js';
 import { Physik, richte, achse } from './physik.js';
 import { neueFigur } from './figur.js';
+import { lies, merke, schreibe, vergisszuviele } from './stand.js';
 const runde = (x, n = 1000) => Math.round(x * n) / n, abstand = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Welt {
-  constructor(J, seed = 7) { this.J = J; this.gel = erzeugeGelaende(seed); this.ereignisse = []; this.z = null; this.neuStart(); }
-  neuStart() {
-    const alt = this.z?.spieler || {}; this.ph?.ende(); this.ph = new Physik(this.J, this.gel); this.w = wuerfel(this.gel.seed + 99); this.nr = 0;
-    this.z = { runde: (this.z?.runde || 0) + 1, t: 0, uhr: 0, v: 1, spieler: {}, dinge: structuredClone(this.gel.dinge), gefaellt: {}, kerben: {}, stuecke: {}, dach: { balken: 0, aeste: 0 }, feuer: { holz: 0, zunder: 0, glut: 0, puste: 0, an: false, rest: 0 }, tor: 0, halb: { a: false, b: false }, augen: [], schnell: false, pause: false, ende: null, seitEnde: 0 };
+  /** stand: ein gespeicherter Spielstand (stand.js), dort geht es weiter */
+  constructor(J, seed = 7, stand = null) { this.J = J; this.gel = erzeugeGelaende(Number.isInteger(stand?.seed) && stand.seed > 0 && stand.seed < 1e9 ? stand.seed : seed); this.ereignisse = []; this.z = null; this.neuStart(stand && lies(stand, this.gel)); }
+  neuStart(stand = null) {
+    const alt = this.z?.spieler || {}; this.ph?.ende(); this.ph = new Physik(this.J, this.gel); this.nr = stand?.nr || 0; this.w = wuerfel(this.gel.seed + 99 + this.nr);
+    this.z = { runde: (this.z?.runde || 0) + 1, t: 0, uhr: 0, v: 1, spieler: {}, abwesend: {}, dinge: structuredClone(this.gel.dinge), gefaellt: {}, kerben: {}, stuecke: {}, dach: { balken: 0, aeste: 0 }, feuer: { holz: 0, zunder: 0, glut: 0, puste: 0, an: false, rest: 0 }, tor: 0, halb: { a: false, b: false }, augen: [], schnell: false, pause: false, ende: null, seitEnde: 0, ...stand?.z };
+    for (const id in this.z.gefaellt) this.ph.weg(id); for (const [id, s] of Object.entries(this.z.stuecke)) this.ph.stamm(id, s.l, s.r, [s.x, s.y + 0.02, s.z], s.q);
     for (const [id, p] of Object.entries(alt)) this.dazu(id, p.name, p);
   }
   melde(art, mehr = {}) { this.ereignisse.push({ art, ...mehr }); }
   neu() { this.z.v++; }
-  /** wunsch: { farbe, aussehen }. Hat schon jemand diese Schalfarbe, gibt es die nächste freie */
+  sichere() { return schreibe(this); }
+  /** wunsch: { farbe, aussehen }. Hat schon jemand diese Schalfarbe, gibt es die nächste freie.
+   *  kam: danach richtet sich die Szene am Anfang. «zelt»: Man erwacht. «weg»: Die Nacht ist schon weiter, man kommt den Weg entlang. «wieder»: Man war schon hier und hat noch alles */
   dazu(id, name, wunsch = {}) {
     const S = this.z.spieler, n = Object.keys(S).length; if (S[id] || n >= MAX_SPIELER) return !!S[id];
-    const farbe = [wunsch?.farbe, 0, 1, 2, 3].find((f) => [0, 1, 2, 3].includes(f) && !Object.values(S).some((p) => p.farbe === f)), Z = this.gel.orte.zelt, vor = 2.9 + (farbe >> 1) * 1.1, quer = (farbe % 2 ? 1 : -1) * 0.6, x = Z.x + Math.sin(Z.w) * vor + Math.cos(Z.w) * quer, z = Z.z + Math.cos(Z.w) * vor - Math.sin(Z.w) * quer;      // vor dem Zelteingang
-    S[id] = { ...neueFigur(name, farbe, wunsch?.aussehen), x, y: this.gel.hoehe(x, z), z, w: Z.w, g: 0, waerme: 100, traegt: null, tut: null, liegt: false, fort: false, um: 0, hieb: 0 };
+    const farbe = [wunsch?.farbe, 0, 1, 2, 3].find((f) => [0, 1, 2, 3].includes(f) && !Object.values(S).some((p) => p.farbe === f)), alt = this.z.abwesend[id], kam = alt ? 'wieder' : this.z.uhr < UHR.regen ? 'zelt' : 'weg', Z = kam === 'zelt' ? this.gel.orte.zelt : this.gel.orte.ankunft, vor = (kam === 'zelt' ? 2.9 : 0) + (farbe >> 1) * 1.1, quer = (farbe % 2 ? 1 : -1) * 0.6;      // vor dem Zelteingang oder auf dem Weg, nebeneinander
+    const x = alt ? alt.x : Z.x + Math.sin(Z.w) * vor + Math.cos(Z.w) * quer, z = alt ? alt.z : Z.z + Math.cos(Z.w) * vor - Math.sin(Z.w) * quer; delete this.z.abwesend[id];
+    S[id] = { ...neueFigur(name, farbe, wunsch?.aussehen), ...(alt && { tasche: alt.tasche, axt: alt.axt }), kam, x, y: this.gel.hoehe(x, z), z, w: alt ? alt.w : Z.w, g: 0, waerme: alt ? Math.max(alt.waerme, WAERME.danach) : 100, traegt: null, tut: null, liegt: false, fort: false, um: 0, hieb: 0 };
     this.neu(); return true;
   }
   /** Verbindung weg: Die Figur bleibt eine Weile stehen, zählt aber nicht mehr mit */
   fort(id, ja) { const p = this.z.spieler[id]; if (!p || p.fort === ja) return; p.fort = ja; if (ja) { this.lasse(id); p.tut = null; } this.melde(ja ? 'fort' : 'wieder', { wer: id }); this.neu(); }
-  weg(id) { if (!this.z.spieler[id]) return; this.lasse(id); delete this.z.spieler[id]; this.neu(); }
+  weg(id) { const p = this.z.spieler[id], A = this.z.abwesend; if (!p) return; this.lasse(id); delete this.z.spieler[id]; A[id] = merke(p); vergisszuviele(A); this.neu(); }
 
   /** Jeder Browser bewegt die eigene Figur selbst und meldet, wo sie ist */
   pose(id, o) {
@@ -136,7 +142,7 @@ export class Welt {
     for (const [id, s] of Object.entries(z.stuecke)) if (s.faellt || s.griff.a || s.griff.b || this.ph.wach(id)) st[id] = [runde(s.x), runde(s.y), runde(s.z), ...s.q.map((x) => runde(x, 10000))];
     return { t: runde(z.t, 100), uhr: runde(z.uhr, 100), schnell: z.schnell, sp, st, f: { ...z.feuer, glut: runde(z.feuer.glut), rest: runde(z.feuer.rest, 10) }, tor: runde(z.tor, 100), au: z.augen.map((a) => [runde(a.x, 100), runde(a.z, 100)]) };
   }
-  alles() { return { ...structuredClone(this.z), seed: this.gel.seed }; }
+  alles() { const { abwesend, ...z } = this.z; return { ...structuredClone(z), seed: this.gel.seed }; }
   ende() { this.ph.ende(); }
 }
 /** Trägt eine kurze Meldung in den Zustand beim Empfänger ein */

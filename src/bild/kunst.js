@@ -1,9 +1,10 @@
 // Lädt Kacheln und Modelle aus web/kunst (gebaut in kunst/) und macht daraus Texturen und Netze.
 import * as THREE from 'three';
 import { gemach } from './anwaermen.js';
+import { felder } from './felder.js';
 /** Zuerst die Kacheln, Reihenfolge wie STOFF in kunst/netz.py, danach die gemalten Bilder der Figuren (kunst/leute.py), so viele wie SEITEN. GESAMT: so viele Bytes sind es ungefähr, nur für die Anzeige */
 export const SEITEN = 16, STOFFE = ['pfad', 'moos', 'waldboden', 'fels', 'rinde', 'nadeln', 'tuch', 'holz', 'schnitt', 'blatt', 'fell', 'flint', ...Array.from({ length: SEITEN }, (_, i) => `figur${i}`)];
-const N = 512, GESAMT = 5.5e6;
+const N = 512, GESAMT = 5.1e6;
 
 /** Alle Kacheln liegen übereinander in zwei Texturen: Farbe, und Relief (Normale x, y, Höhe). So braucht der ganze Wald nur diese zwei.
  *  Bei den Figuren steht statt der Höhe, wie offen eine Stelle ist, und im vierten Wert, wie viel sie von ihrer gemalten Farbe behält, egal was man für Holz und Haare wählt */
@@ -34,8 +35,8 @@ function* modelle(puffer) {
   const s = new DataView(puffer); if (s.getUint32(0, false) !== 0x534b4d31) throw new Error('modelle.bin: falsches Format');
   const l = s.getUint32(4, true), kopf = JSON.parse(new TextDecoder().decode(new Uint8Array(puffer, 8, l))), netze = {};
   for (const m of kopf.netze) {
-    yield; let o = 8 + l + m.o; const e = m.e, nimm = (Art, zahl) => { const a = new Art(puffer, o, zahl); o += Math.ceil(a.byteLength / 4) * 4; return a; };
-    const p = nimm(Uint16Array, e * 3), n = nimm(Int8Array, e * 3), ao = nimm(Uint8Array, e), uv = nimm(Int16Array, e * 2), ton = nimm(Uint8Array, e * 3), kachel = nimm(Uint8Array, e), wind = nimm(Uint8Array, e), dreiecke = nimm(Uint16Array, m.i);
+    yield; const e = m.e, nimm = felder(puffer, 8 + l + m.o, m);
+    const p = nimm(Uint16Array, e * 3, 3), n = nimm(Int8Array, e * 3, 3), ao = nimm(Uint8Array, e), uv = nimm(Int16Array, e * 2, 2), ton = nimm(Uint8Array, e * 3, 3), kachel = nimm(Uint8Array, e), wind = nimm(Uint8Array, e), dreiecke = nimm(Uint16Array, m.i);
     const P = new Float32Array(e * 3), UV = new Float32Array(e * 2), T = new Uint8Array(e * 4), A = new Uint8Array(e * 4), NN = new Int8Array(e * 4);
     for (let i = 0; i < e; i++) {
       for (let k = 0; k < 3; k++) { P[i * 3 + k] = m.min[k] + p[i * 3 + k] / 65535 * m.mass[k]; T[i * 4 + k] = ton[i * 3 + k]; NN[i * 4 + k] = n[i * 3 + k]; }

@@ -20,6 +20,8 @@ Fetzen grauer Wolle am Ast.
 
 **Die Fragen, die bleiben:** Wer war die dritte Person? Warum hat sie uns zurückgelassen? Wartet zu Hause jemand?
 
+**Wer erst dazustösst, wenn es schon regnet,** erwacht nicht mehr im Zelt, sondern kommt den Weg vom Torstein her: «Du bist den Spuren im Moos gefolgt.» Dann sieht man das Feuer der anderen.
+
 ## Minute für Minute
 
 ### 0:00 Erwachen

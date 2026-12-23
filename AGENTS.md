@@ -1,7 +1,7 @@
 # Skarvar
 
 Nordisches Survival im Browser, aus den eigenen Augen: Du erwachst in einem Zelt, hast nichts, und musst nach Hause. Allein oder zusammen.
-Gebaut ist die erste Nacht als Vertical Slice. Konten und das erste erzeugte Gebiet kommen danach, siehe `docs/PLAN.md`.
+Gebaut ist die erste Nacht als Vertical Slice, dazu Konten, Figuren und Welten. Das erste erzeugte Gebiet kommt danach, siehe `docs/PLAN.md`.
 
 | Ort | Inhalt |
 |---|---|
@@ -13,12 +13,13 @@ Gebaut ist die erste Nacht als Vertical Slice. Konten und das erste erzeugte Geb
 | `docs/bilder/` | Concept Art. Ziel ist `morgen-an-der-schlucht.jpg` |
 | `src/gemeinsam/` | die Spielregeln. Laufen im Browser **und** auf dem Server, der Server entscheidet |
 | `src/bild/`, `src/spiel/` | was man sieht; Bedienung, Ablauf, Ton, Netz |
+| `api/` | Schnittstelle für Konten, Figuren und Welten (PHP, liegt auf dem Webserver) |
 | `kunst/` | die Werkstatt: rechnet alle Modelle und Kacheln nach `web/kunst/` |
 | `server/`, `betrieb/`, `.github/` | Spielserver, Einrichtung, automatisches Veröffentlichen |
 
 ```
 npm run dev              spielen auf http://localhost:8130 (-- --wlan: auch für andere Geräte im gleichen WLAN)
-npm test                 Regeln, Server, Bau
+npm test                 Regeln, Server, Konten, Bau
 npm run probe            spielt die erste Nacht im Browser durch, allein und zu zweit (-- allein, zuzweit, bilder, tempo …: nur ein Teil)
 node kunst/schau.mjs     Schaustück: Bilder aus festen Blickwinkeln
 ```

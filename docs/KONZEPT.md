@@ -20,6 +20,8 @@ Stand 23.12.2026. Gebaut ist die erste Nacht. **Von Moritz** ist gesetzt, **Vors
 - **Koop ist der Kern, aber alles geht auch allein.** Gewisse Sachen sind zu zweit um einiges einfacher oder gehen raffiniert anders. (22.12.2026, ersetzt «gewisse Aufgaben MUSS man zu zweit machen»)
 - **Bis zu vier Leute können zusammen spielen. Entworfen sind die Rätsel aber für eine oder zwei Personen,** mit unterschiedlichen Wegen und unterschiedlich schnell. (22.12.2026)
 - **Man kann sich registrieren.** Spielstand, Ausrüstung und alles zur Figur gehören zum Konto, jede Person hat ihr eigenes Login und behält ihre Sachen.
+- **Nach dem Anmelden sieht man die eigene Figur gross vor sich und betritt von dort die Welt,** wie früher bei World of Warcraft. Man spielt allein, legt eine Welt mit Link an oder gibt einen Code ein.
+  **Eine allein begonnene Welt geht später im Menü weiter, und man kann sie jederzeit zu einer geteilten machen.** (23.12.2026)
 - Die Stimmung darf etwas düsterer sein: Man will nach Hause.
 - Stil: zwischen Valheim und Sons of the Forest, näher bei Valheim. Alles aus einem Guss, mit Normalmaps, nicht fotorealistisch.
 
@@ -140,6 +142,12 @@ Daraus für Skarvar:
 3. **Warten ist nützlich.** Während der Ofen brennt, gibt es anderes zu tun.
 4. **Kein Nadelöhr.** Alles Nötige gibt es auf mindestens zwei Wegen.
 5. **Es gibt ein Ende.** Man kommt zu Hause an.
+
+## Vorschlag: wer später dazukommt
+
+- **Das Zelt gehört zum Anfang.** Solange der erste Tag läuft (rund fünf Minuten), erwachen alle darin, auch wer etwas später kommt.
+- **Danach kommt man den Weg entlang:** ein paar Schritte durch Nebel und Regen, den Spuren nach, bis man zwischen den Stämmen das Feuer der anderen sieht.
+- **Wer schon hier war,** steht wieder dort, wo man war, und hat noch alles.
 
 ## Offen
 

@@ -27,6 +27,7 @@ export function erzeugeGelaende(seed = 7) {
     zelt: { x: -4.6, z: 13, w: 2.1, r: 1.7, stoff: true }, klopfstein: { x: 2.4, z: 14.2, r: 0.75 },
     dach: { x: 6.6, z: 8.2, w: -Math.PI / 2, r: 0 }, feuer: { x: 3.6, z: 7.6, r: 0.45 },
     sitz: { x: 2.1, z: 8.75, w: -0.92 },      // der Stamm, auf dem man am Feuer sitzt
+    ankunft: { x: 1.7, z: -11.2, w: 0.1 },      // auf dem Weg. Hierher kommt, wer erst dazustösst, wenn die Nacht schon weiter ist, und sieht von hier das Lager
     tor: { ...tor, a: { x: tor.x - 1.7, z: tor.z }, b: { x: tor.x + 1.7, z: tor.z }, r: 0.75 },
   };
   const form = (x, z) => {
