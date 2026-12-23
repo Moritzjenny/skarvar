@@ -158,4 +158,6 @@ Eine PHP-Schnittstelle (`api/`) mit eigener Datenbank bei Hostpoint, unter derse
 - **Am eigenen Rechner** startet `npm run dev` das alles mit (braucht PHP) und zeigt die Mails im Fenster. Daten liegen in `build/konten`.
 
 **Einrichten, einmal von Hand:** `api/config.php` auf dem Webserver nach der Vorlage `api/config.beispiel.php`, dazu dasselbe Geheimnis auf dem Spielserver in `/etc/skarvar.env` (`SKARVAR_GEHEIM=…`, lesbar nur für root).
-Die Tabellen legt die Schnittstelle beim ersten Aufruf selbst an. `https://skarvar.com/api/gesund` sagt, ob sie läuft. Mit `'offen' => false` kann sich niemand neu registrieren. Am einfachsten geht das alles mit `betrieb/konten.sh`.
+Die Tabellen legt die Schnittstelle beim ersten Aufruf selbst an. `https://skarvar.com/api/gesund` sagt, ob sie läuft. Am einfachsten geht das alles mit `betrieb/konten.sh`.
+**Danach reicht immer ein Push auf `main`** (Wunsch von Moritz, 23.12.2026): Webseite, Schnittstelle, Tabellen und Spielserver kommen damit von selbst live, niemand braucht dafür einen Schlüssel oder ein Skript. Neue Schalter gehören darum ins Repo, nicht in die `config.php`.
+Ob man sich registrieren kann, steht in `api/index.php` (`$offen`). Von Hand bleibt nur, was geheim ist (Kennwörter, Adressen der Admins), und die Einrichtung der Server selbst (`betrieb/einrichten.sh`): Dafür bräuchte GitHub Rechte über den ganzen Server, auf dem auch Muncler läuft.

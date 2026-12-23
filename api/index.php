@@ -45,8 +45,8 @@ $leitung = new Leitung($db);
 $weg = Http::weg();
 $wohin = Http::art() . ' ' . implode('/', array_map(fn ($t) => ctype_digit($t) ? '#' : $t, $weg));
 $nr = (int) ($weg[1] ?? 0);
-/** Kann man ein Konto anlegen? Ohne Konto kommt man nicht ins Spiel */
-$offen = ($c['offen'] ?? false) === true;
+/** Kann man sich registrieren? Der Schalter steht hier und gilt mit dem nächsten Push. In config.php kommt er nur beim Testen vor */
+$offen = ($c['offen'] ?? true) === true;
 /** Was der Browser am Anfang sehen will: das Konto mit Figuren und Welten */
 $lager = fn () => ['offen' => $offen] + (($k = $konto->wer()) ? ['konto' => ['mail' => $k['mail'], 'gast' => $k['stand'] === 'gast', 'admin' => $konto->istAdmin()]] + $welten->lager((int) $k['id']) : ['konto' => null]);
 
